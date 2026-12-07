@@ -109,7 +109,7 @@
   }
   body {
     @apply overflow-hidden bg-background text-foreground;
-    font-weight: 700;
+    font-weight: 500;
   }
   html {
     @apply overflow-hidden font-sans;
@@ -169,7 +169,7 @@ button:disabled {
 [data-slot="button"] {
   min-height: 44px;
   border-radius: 12px;
-  font-weight: 900;
+  font-weight: 600;
   font-size: 16px;
   box-shadow: none;
 }
@@ -196,7 +196,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .page-column {
   width: 100%;
@@ -205,11 +205,11 @@ button:disabled {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .page-heading {
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 600;
   text-align: center;
 }
 .page-copy {
@@ -227,10 +227,10 @@ button:disabled {
   background: #5a3340;
   color: #fbeee2;
   border-radius: 16px;
-  padding: 22px 20px;
+  padding: 24px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   box-shadow:
     inset 0 0 0 7px #5a3340,
     inset 0 0 0 9px #d79a5c,
@@ -240,7 +240,7 @@ button:disabled {
   display: block;
   color: #e8cbb8;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   margin-bottom: 8px;
 }
 .piece-card input:not([data-slot="input-otp"]) {
@@ -251,7 +251,7 @@ button:disabled {
   border: 1px solid rgba(255, 220, 190, 0.5);
   color: #fbeee2;
   padding: 0 12px;
-  font-weight: 800;
+  font-weight: 500;
   box-shadow: none;
 }
 .piece-card input::placeholder {
@@ -268,7 +268,7 @@ button:disabled {
 .card-helper {
   font-size: 12px;
   color: #d8b9a8;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .card-divider {
   display: flex;
@@ -276,8 +276,7 @@ button:disabled {
   gap: 12px;
   color: #d8b9a8;
   font-size: 12px;
-  text-transform: uppercase;
-  font-weight: 900;
+  font-weight: 500;
 }
 .card-divider::before,
 .card-divider::after {
@@ -289,8 +288,8 @@ button:disabled {
 .title-tiles {
   display: flex;
   justify-content: center;
-  gap: 10px;
-  margin: 10px 0;
+  gap: 8px;
+  margin: 8px 0;
 }
 .title-tile {
   position: relative;
@@ -300,7 +299,7 @@ button:disabled {
   place-items: center;
   background: #f6ead8;
   color: #3a1f28;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 30px;
   font-weight: 900;
   box-shadow: 0 3px 0 #c7ac88;
@@ -341,7 +340,7 @@ button:disabled {
   background: var(--surface);
   border: 1px solid var(--surface-line);
   color: var(--text);
-  gap: 10px;
+  gap: 8px;
 }
 .pawn {
   display: inline-block;
@@ -356,13 +355,13 @@ button:disabled {
 .seat-row {
   min-height: 56px;
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: rgba(255, 255, 255, 0.06);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .seat-row .pawn {
   width: 22px;
@@ -383,7 +382,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
   color: #fbeee2;
@@ -396,13 +395,13 @@ button:disabled {
 .you-pill {
   font-size: 12px;
   background: rgba(255, 179, 107, 0.25);
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 4px;
 }
 .invite-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 12px;
   border-radius: 14px;
   background: var(--surface);
@@ -604,8 +603,8 @@ button:disabled {
   max-width: 100%;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px;
+  gap: 8px;
+  padding: 8px;
   border-radius: 14px;
   background: linear-gradient(#b37c50, #a06d44);
   box-shadow:
@@ -665,11 +664,12 @@ button:disabled {
   min-height: 40px;
   text-align: center;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--text-muted);
 }
 .game-status strong {
   color: var(--text);
+  font-weight: 600;
 }
 .game-controls {
   display: flex;
@@ -687,7 +687,7 @@ button:disabled {
   min-height: 48px;
   border-radius: 12px;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 600;
 }
 .wait-bar {
   display: flex;
@@ -702,7 +702,7 @@ button:disabled {
   background: var(--surface);
   border: 1px solid var(--surface-line);
   border-radius: 14px;
-  padding: 6px;
+  padding: 4px;
   flex-shrink: 0;
 }
 .players-title {
@@ -719,12 +719,12 @@ button:disabled {
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 6px;
+  gap: 4px;
+  padding: 8px;
   border: 1px solid transparent;
   border-radius: 10px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   transition: background-color 200ms;
 }
 .player-score .pawn {
@@ -743,12 +743,12 @@ button:disabled {
   display: none;
   font-size: 12px;
   color: var(--state-text);
-  font-weight: 900;
+  font-weight: 600;
 }
 .player-points {
   font-variant-numeric: tabular-nums;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 600;
 }
 .current-player {
   background: var(--turn-bg);
@@ -762,7 +762,7 @@ button:disabled {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 6px;
+  margin-right: 8px;
   border-radius: 50%;
   background: #ffc074;
   animation: waiting 2s ease-in-out infinite;
@@ -774,7 +774,7 @@ button:disabled {
 }
 .game-menu {
   min-width: 220px;
-  padding: 6px;
+  padding: 4px;
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--surface-line);
@@ -786,7 +786,7 @@ button:disabled {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
 }
@@ -838,9 +838,7 @@ button:disabled {
   }
   .players-title {
     display: block;
-    padding: 6px 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    padding: 8px 12px;
     font-size: 12px;
     color: var(--text-muted);
   }
@@ -850,10 +848,10 @@ button:disabled {
     gap: 4px;
   }
   .player-score {
-    min-height: 58px;
+    min-height: 56px;
     flex-direction: row;
-    gap: 10px;
-    padding: 10px;
+    gap: 12px;
+    padding: 12px;
     font-size: 14px;
   }
   .player-score .pawn {
@@ -886,13 +884,6 @@ button:disabled {
     padding: 0 8px;
     font-size: 14px;
   }
-  .rack-stand {
-    padding: 8px;
-    gap: 8px;
-  }
-  .rack-slots {
-    gap: 6px;
-  }
   .rack-slot {
     width: clamp(32px, 3.1vw, 44px);
     height: clamp(32px, 3.1vw, 44px);
@@ -901,7 +892,7 @@ button:disabled {
   .wait-bar {
     justify-self: end;
     width: auto;
-    padding: 0 18px;
+    padding: 0 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -915,9 +906,6 @@ button:disabled {
 /* Focus uses outlines; chrome never casts a shadow. */
 [data-slot="button"]:focus-visible {
   box-shadow: none;
-}
-.you-pill {
-  text-transform: uppercase;
 }
 @media (min-width: 1024px) {
   .board-space {

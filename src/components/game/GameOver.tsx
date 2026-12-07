@@ -58,7 +58,7 @@ export default function GameOver({
                 <span className="truncate">
                   {p.id === me ? t("labels.you") : p.name}
                 </span>
-                <span className="ml-auto text-lg font-black tabular-nums">
+                <span className="ml-auto text-lg font-semibold tabular-nums">
                   {points}
                 </span>
               </div>
