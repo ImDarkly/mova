@@ -54,10 +54,10 @@
   "labels": {
     "you": "You",
     "gameOver": {
-      "tie": "It's a tie!",
-      "win": "You win!",
+      "tie": "It's a tie",
+      "win": "You win",
       "goHome": "Back to home",
-      "winner": "{{name}} wins!",
+      "winner": "{{name}} wins",
       "finished": "You finished {{place}} with {{score}} points.",
       "ordinal_one": "{{count}}st",
       "ordinal_two": "{{count}}nd",
@@ -65,7 +65,7 @@
       "ordinal_other": "{{count}}th"
     },
     "players": "Players",
-    "playing": "PLAYING",
+    "playing": "Playing",
     "disconnected": "Disconnected"
   },
   "actions": {

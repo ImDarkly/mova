@@ -48,7 +48,7 @@ export default function RoomLobby({
         <div className="invite-row">
           <UserPlus size={20} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-black">{t("labels.invite")}</p>
+            <p className="text-sm font-semibold">{t("labels.invite")}</p>
             <p className="truncate text-xs text-muted-foreground">
               {window.location.origin}/room/{roomId}
             </p>

@@ -41,7 +41,7 @@
   "status": {
     "success": {
       "copyRoomLink": {
-        "title": "Link copied!",
+        "title": "Link copied",
         "description": "Share it with your friend"
       }
     }
