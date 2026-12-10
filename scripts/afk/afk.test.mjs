@@ -1,3 +1,5 @@
+import { dockerUserArgs, hostEnvironment } from "./host.mjs"
+import { localModelConfig } from "./local-model.mjs"
 import { generateKeyPairSync, verify } from "node:crypto"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -552,7 +554,7 @@ test("local media uses a separate branch and produces an immutable review link",
     /Invalid AFK media destination/)
 })
 
-test("the local model uses ChatGPT sign-in with a sandbox and excludes GitHub credentials", async t => {
+test("the local model uses ChatGPT sign-in with a sandbox and excludes GitHub credentials", { skip: process.platform === "win32" }, async t => {
   const dir = mkdtempSync(join(tmpdir(), "afk-local-model-test-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const shim = join(dir, "codex")
@@ -587,4 +589,33 @@ exit 1
     encoding: "utf8",
   })
   assert.deepEqual(JSON.parse(data), { ok: true })
+})
+
+test("Windows worker has an isolated Codex profile and requires no POSIX user IDs", () => {
+  const home = "C:\\Users\\AFK User"
+  const local = `${home}\\AppData\\Local`
+  const work = `${local}\\Temp\\mova-afk\\repo`
+  const output = `${local}\\Temp\\mova-afk\\output`
+  const profile = `${local}\\mova-afk\\codex`
+  const variables = {
+    Path: "C:\\Tools;C:\\Windows\\System32",
+    SystemRoot: "C:\\Windows", UserProfile: home, LOCALAPPDATA: local,
+    AFK_CODEX_BIN: "C:\\Tools\\codex.exe", AFK_CODEX_HOME: profile,
+    AFK_APP_PRIVATE_KEY: "github-key", CODEX_API_KEY: "openai-key",
+  }
+  const config = localModelConfig(work, output, { platform: "win32", source: variables, home })
+  assert.equal(config.program, "C:\\Tools\\codex.exe")
+  assert.equal(config.env.Path, variables.Path)
+  assert.equal(config.env.SystemRoot, "C:\\Windows")
+  assert.equal(config.env.TEMP, `${local}\\Temp\\mova-afk`)
+  assert.equal(config.env.CODEX_HOME, profile)
+  assert.equal(config.env.PLAYWRIGHT_BROWSERS_PATH, `${local}\\ms-playwright`)
+  assert.equal(config.env.AFK_APP_PRIVATE_KEY, undefined)
+  assert.equal(config.env.CODEX_API_KEY, undefined)
+  assert.ok(config.config.includes('windows.sandbox="elevated"'))
+  assert.ok(config.config.some(arg => arg.includes(`${JSON.stringify(profile)} = "deny"`)))
+  assert.deepEqual(dockerUserArgs("win32", {}), [])
+  assert.deepEqual(hostEnvironment("win32", variables), {
+    Path: variables.Path, SystemRoot: "C:\\Windows", UserProfile: home, LOCALAPPDATA: local,
+  })
 })

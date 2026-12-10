@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process"
 import { BOT } from "./github.mjs"
 import { command, gitEnvironment } from "./git.mjs"
 import { runLocalModel } from "./local-model.mjs"
+import { dockerUserArgs, hostEnvironment } from "./host.mjs"
 
 const buildChecks = "npm ci && npm run lint && npm run typecheck && npm test && npm run test:afk && npm run test:ui && npm run build"
 const modelPreamble = `You are AFK, working inside an isolated copy of the repository.
@@ -26,7 +27,7 @@ export class Worker {
     const output = join(dir, "output")
     const env = { ...gitEnvironment(), GIT_INDEX_FILE: join(dir, "index"), GIT_WORK_TREE: work }
     const git = (args, input, overrides) => command("git", [
-      "-c", "core.hooksPath=/dev/null", ...args,
+      "-c", `core.hooksPath=${join(dir, "disabled-hooks")}`, ...args,
     ], { cwd: this.cwd, env: { ...env, ...overrides }, input }).toString()
     mkdirSync(work)
     mkdirSync(output)
@@ -42,11 +43,11 @@ export class Worker {
 
   container(work, output, args, { input, model = false, timeout = 20 * 60_000 } = {}) {
     const name = `mova-afk-${randomUUID()}`
-    const env = { PATH: process.env.PATH }
+    const env = hostEnvironment()
     if (model) env.CODEX_API_KEY = process.env.CODEX_API_KEY
     const dockerArgs = [
       "run", "--rm", "--name", name, "--init", "--cap-drop=ALL",
-      "--security-opt=no-new-privileges", "--user", `${process.getuid()}:${process.getgid()}`,
+      "--security-opt=no-new-privileges", ...dockerUserArgs(),
       "--env", "HOME=/tmp", "--env", "AFK_SCAN_OUTPUT=/output",
       "--volume", `${work}:/repo`, "--volume", `${output}:/output`, "--workdir", "/repo",
       ...(input ? ["-i"] : []),
@@ -73,7 +74,10 @@ export class Worker {
     if (local) {
       const guidance = `${modelPreamble}\n\n${instructions}`
         .replaceAll("/repo", work).replaceAll("/output", output)
-      runLocalModel(work, output, `${guidance}\n\nInput data (JSON):\n${JSON.stringify(data)}`, timeout)
+      const windows = process.platform === "win32"
+        ? "\nUse PowerShell and invoke npm.cmd and npx.cmd for project commands."
+        : ""
+      runLocalModel(work, output, `${guidance}${windows}\n\nInput data (JSON):\n${JSON.stringify(data)}`, timeout)
       return readJson(output, "response.json")
     }
     const prompt = `${modelPreamble}\n\n${instructions}\n\nInput data (JSON):\n${JSON.stringify(data)}`

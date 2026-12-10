@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import { devNull } from "node:os"
 
 export function command(program, args, { cwd, env = process.env, input, timeout = 120_000 } = {}) {
   const result = spawnSync(program, args, {
@@ -18,7 +19,7 @@ export function repoFromOrigin(cwd) {
 }
 
 export function gitEnvironment() {
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" }
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" }
   for (const key of Object.keys(env)) {
     if (key.startsWith("GIT_CONFIG_") && !["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL"].includes(key)) delete env[key]
   }

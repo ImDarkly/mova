@@ -25,3 +25,14 @@ jobs:
       - run: npm test
       - run: npm run test:afk
       - run: npm run build
+
+  afk-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/afk/afk.test.mjs

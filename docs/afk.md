@@ -54,7 +54,49 @@ Use a PNG, JPEG, or WebP screenshot showing the proposed behavior as the prototy
 
 ## Use a ChatGPT subscription on an overnight computer
 
-Use macOS or Linux with Node.js 22 or later, Docker, the current Codex CLI, and a browser that can sign in to ChatGPT. Leave the computer awake with network access. The GitHub App still handles publishing. GitHub-hosted runs use API billing, and this local runner uses your ChatGPT sign-in.
+Use Windows, macOS, or Linux with Node.js 22 or later, Docker, the current Codex CLI, and a browser that can sign in to ChatGPT. Leave the computer awake with network access. The GitHub App still handles publishing. GitHub-hosted runs use API billing, and this local runner uses your ChatGPT sign-in.
+
+### Windows from PowerShell
+
+1. Install Git for Windows, Node.js 22 or later, and Docker Desktop. Start Docker Desktop with Linux containers. In PowerShell, install Codex, then open a fresh PowerShell window if its command is missing from your PATH.
+
+   ```powershell
+   npm.cmd install --global @openai/codex
+   ```
+
+2. From the repository root, install the app dependencies and browser, then prepare the Linux verification image. Codex and the scheduler themselves run on Windows.
+
+   ```powershell
+   npm.cmd ci
+   npx.cmd playwright install chromium
+   docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
+   ```
+
+3. Create a dedicated Codex profile, sign in with ChatGPT, and set up the Windows sandbox. Approve the one-time Windows elevation prompt if Codex displays one.
+
+   ```powershell
+   $afkDir = Join-Path $env:LOCALAPPDATA 'mova-afk'
+   $env:CODEX_HOME = Join-Path $afkDir 'codex'
+   New-Item -ItemType Directory -Force $env:CODEX_HOME | Out-Null
+   codex.cmd -c 'cli_auth_credentials_store="file"' login
+   codex.cmd sandbox setup --elevated --current-user
+   ```
+
+4. In `$afkDir\runner.env`, enter the same three settings shown in the macOS and Linux example below. Set `AFK_CODEX_HOME` to the full Windows path printed by `$env:CODEX_HOME`. Use a double-quoted value for the multiline App private key. Keep this file and the Codex profile under your Windows user account.
+5. In GitHub Actions repository variables, set `AFK_LOCAL_RUNNER` to `true`. With the labels and ruleset in place, run a dry run from PowerShell.
+
+   ```powershell
+   $afkEnv = Join-Path $env:LOCALAPPDATA 'mova-afk\runner.env'
+   node --env-file "$afkEnv" scripts/afk/local.mjs all --dry-run
+   ```
+
+   The dry run verifies that the Windows sandbox can write to the disposable workspace while blocking reads from the sign-in directory. If this check fails, complete Windows sandbox setup in Codex and rerun the dry run. After it passes, start the scheduler and keep the laptop awake overnight.
+
+   ```powershell
+   node --env-file "$afkEnv" scripts/afk/local.mjs --schedule
+   ```
+
+### macOS and Linux
 
 1. Clone the repository after local runner support reaches `main`. From its root, install the app's dependencies and browser, then build the worker image used for isolated verification of implementation PRs.
 
