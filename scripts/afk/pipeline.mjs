@@ -156,14 +156,17 @@ export class Pipeline {
           }
           const files = idea.evidenceMedia ?? []
           if (!Array.isArray(files)) throw new Error("Expected an array of evidence media filenames")
-          const evidenceMedia = files.map((file, index) =>
-            this.worker.publishMedia(mediaDir, text(file, "evidence media filename"), `evidence-${idea.key}-${index + 1}`, config.dryRun))
+          const evidenceMedia = []
+          for (const [index, file] of files.entries()) {
+            evidenceMedia.push(await this.worker.publishMedia(mediaDir, text(file, "evidence media filename"),
+              `evidence-${idea.key}-${index + 1}`, config.dryRun))
+          }
           attempts++
           // Include attempted writes even if GitHub accepted the create before a network failure.
           pool.push(idea)
           let media
           if (!prototype) {
-            media = this.worker.publishMedia(mediaDir, text(idea.prototype, "prototype"), `idea-${idea.key}`, config.dryRun, true)
+            media = await this.worker.publishMedia(mediaDir, text(idea.prototype, "prototype"), `idea-${idea.key}`, config.dryRun, true)
           } else if (!config.dryRun) {
             const result = await prototype(idea)
             media = `${result.media}\n\n${result.verification}`

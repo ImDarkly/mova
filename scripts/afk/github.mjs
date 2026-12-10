@@ -276,6 +276,35 @@ export class GitHub {
     return { branch, existing: await this.branchCommit(branch) }
   }
 
+  async publishMediaFile(path, contents, bot, defaultBranch) {
+    const branch = "afk/media"
+    if (branch === defaultBranch || !/^\d{8}T\d{6}Z\/[a-z0-9-]+\.(png|jpe?g|webp|mp4|webm)$/.test(path)) {
+      throw new Error("Invalid AFK media destination")
+    }
+    const previous = await this.branchCommit(branch)
+    const media = await this.api(`${this.path}/git/blobs`, {
+      method: "POST", data: { content: contents.toString("base64"), encoding: "base64" },
+    })
+    const tree = await this.api(`${this.path}/git/trees`, {
+      method: "POST", data: {
+        ...(previous ? { base_tree: previous.commit.tree.sha } : {}),
+        tree: [{ path, mode: "100644", type: "blob", sha: media.sha }],
+      },
+    })
+    const identity = { name: bot.login, email: `${bot.id}+${bot.login}@users.noreply.github.com` }
+    const commit = await this.api(`${this.path}/git/commits`, {
+      method: "POST", data: {
+        message: "Add AFK review media", tree: tree.sha, parents: previous ? [previous.sha] : [],
+        author: identity, committer: identity,
+      },
+    })
+    await this.api(previous ? `${this.path}/git/refs/heads/${branch}` : `${this.path}/git/refs`, {
+      method: previous ? "PATCH" : "POST",
+      data: previous ? { sha: commit.sha, force: false } : { ref: `refs/heads/${branch}`, sha: commit.sha },
+    })
+    return `[${path.split("/").at(-1)}](https://github.com/${this.repo}/blob/${commit.sha}/${path})`
+  }
+
   async pushBranch(cwd, commit, branch, expectedDefault) {
     if (this.dryRun) throw new Error("GitHub writes are disabled in dry run")
     const { default_branch: currentDefault } = await this.repoInfo()

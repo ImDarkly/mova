@@ -385,7 +385,7 @@ test("the repo CLI plans discussions, issues and PRs and redacts its run log", t
   execFileSync("git", ["remote", "add", "origin", `https://github.com/${repo}.git`], { cwd: dir })
   const stdout = execFileSync(process.execPath, ["--import", setup, "scripts/afk/run.mjs", "all", "--dry-run"], {
     cwd: dir,
-    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_APP_ID: "", AFK_APP_PRIVATE_KEY: "", AFK_SCAN_REPORT: report,
+    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_APP_ID: "", AFK_APP_PRIVATE_KEY: "", AFK_CODEX_HOME: "", AFK_SCAN_REPORT: report,
       AFK_OUTPUT_DIR: dir, AFK_SPEC_GATE: "false", AFK_MAX_IDEAS: "3", AFK_MAX_PRS: "2" },
     encoding: "utf8",
   })
@@ -530,4 +530,61 @@ test("GitHub App tokens are scoped, refreshed, and used without a machine accoun
   await Promise.all([client.repoInfo(), client.repoInfo()])
   assert.deepEqual(secrets, ["installation-1", "installation-2"])
   await assert.rejects(client.create_issue("a spec", "body"), /writes are disabled/)
+})
+
+test("local media uses a separate branch and produces an immutable review link", async () => {
+  const calls = []
+  const client = api((url, opts, data) => {
+    calls.push({ path: url.pathname, method: opts.method, data })
+    if (url.pathname.includes("/commits/")) return json({}, 404)
+    if (url.pathname.endsWith("/blobs")) return json({ sha: "blob" })
+    if (url.pathname.endsWith("/trees")) return json({ sha: "tree" })
+    if (url.pathname.endsWith("/commits")) return json({ sha: "media-commit" })
+    return json({})
+  })
+  const bot = { id: 12, login: "mova-afk[bot]" }
+  const link = await client.publishMediaFile("20261210T000000Z/idea-room.png", Buffer.from("image"), bot, "main")
+  assert.equal(link, "[idea-room.png](https://github.com/ImDarkly/mova/blob/media-commit/20261210T000000Z/idea-room.png)")
+  assert.equal(calls[3].data.parents.length, 0)
+  assert.equal(calls[3].data.author.name, bot.login)
+  assert.deepEqual(calls.at(-1).data, { ref: "refs/heads/afk/media", sha: "media-commit" })
+  await assert.rejects(client.publishMediaFile("20261210T000000Z/idea-room.png", Buffer.from("image"), bot, "afk/media"),
+    /Invalid AFK media destination/)
+})
+
+test("the local model uses ChatGPT sign-in with a sandbox and excludes GitHub credentials", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "afk-local-model-test-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const shim = join(dir, "codex")
+  writeFileSync(shim, `#!/bin/sh
+set -eu
+[ -z "${"$"}{AFK_APP_PRIVATE_KEY:-}" ]
+[ -z "${"$"}{CODEX_API_KEY:-}" ]
+[ "$CODEX_HOME" != "$HOME" ]
+for argument in "$@"; do
+  case "$argument" in
+    --dangerously-bypass-approvals-and-sandbox) exit 1 ;;
+  esac
+done
+printf '%s\n' "$@"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--output-last-message" ]; then
+    printf '{"ok":true}' > "$2"
+    exit 0
+  fi
+  shift
+done
+exit 1
+`, { mode: 0o700 })
+  const workerUrl = new URL("./worker.mjs", import.meta.url)
+  const data = execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import { Worker } from ${JSON.stringify(workerUrl.href)}
+    const worker = new Worker(".", null, null, null)
+    console.log(JSON.stringify(worker.model(${JSON.stringify(dir)}, ${JSON.stringify(dir)}, "Work in /repo", {})))
+  `], {
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, AFK_CODEX_HOME: join(dir, "session"),
+      AFK_APP_PRIVATE_KEY: "test-private-key", CODEX_API_KEY: "test-api-key" },
+    encoding: "utf8",
+  })
+  assert.deepEqual(JSON.parse(data), { ok: true })
 })

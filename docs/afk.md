@@ -6,7 +6,7 @@ AFK turns evidence from the existing app scan into Discussions, approved ideas i
 
 1. In your existing GitHub account, open [Developer settings → New GitHub App](https://github.com/settings/apps/new). Choose a unique name such as `mova-afk` and use the repository URL as the homepage. Clear **Active** under **Webhook** and select **Only on this account** for installation scope.
 2. Grant the App these **repository permissions**: **Discussions**, **Issues**, **Contents**, and **Pull requests** read/write, and **Metadata** read. Install the App on **Only select repositories** and choose `mova`. The App posts under the bot identity GitHub assigns to it, such as `mova-afk[bot]`.
-3. Copy the **App ID** from the App settings and add it as the Actions repository variable `AFK_APP_ID`. Under **Private keys**, generate a key and save the complete PEM as the Actions secret `AFK_APP_PRIVATE_KEY`. Save an OpenAI API key as the Actions secret `CODEX_API_KEY`. The runner creates short-lived installation tokens scoped to this repository and refreshes them as needed. The isolated Codex worker receives only the model credential.
+3. Copy the **App ID** from the App settings and add it as the Actions repository variable `AFK_APP_ID`. Under **Private keys**, generate a key and save the complete PEM as the Actions secret `AFK_APP_PRIVATE_KEY`. For GitHub-hosted runs, save an OpenAI API key as the Actions secret `CODEX_API_KEY`. For ChatGPT subscription use, follow the local runner steps below. The runner creates short-lived installation tokens scoped to this repository and refreshes them as needed. The isolated Codex worker receives only the model credential.
 4. In GitHub Discussions, create **AFK Ideas** using **Open-ended discussion** if it is missing. In the repository's **Labels** page, create `afk-idea`, `afk-approved`, `afk-rejected`, `afk-needs-info`, `afk-spec`, and `afk-build`. In **Settings → Rules → Rulesets**, create an active branch ruleset targeting the default branch. Block deletion and force pushes, require a PR with one approval from someone other than the last pusher, require the GitHub Actions `verify` check with the branch up to date, and leave the bypass list empty.
 5. Dispatch **Actions → AFK** with **dry_run** enabled. Use a single scheduler per repository. If an external AFK trigger already exists, disable the Actions schedule and have that trigger run `node scripts/afk/run.mjs all`.
 
@@ -51,6 +51,50 @@ To use a custom scanner, set `AFK_SCAN_SCRIPT` to a repository-relative Bash ent
 ```
 
 Use a PNG, JPEG, or WebP screenshot showing the proposed behavior as the prototype. Evidence media is optional. Store any repro steps, relevant log excerpts, and observations in `evidence`. AFK ranks ideas by impact divided by effort and checks both open and closed Discussions and issues before publishing. The run log and media are retained as a workflow artifact for up to 90 days. Media links open the workflow run where reviewers can download the `afk-run` artifact.
+
+## Use a ChatGPT subscription on an overnight computer
+
+Use macOS or Linux with Node.js 22 or later, Docker, the current Codex CLI, and a browser that can sign in to ChatGPT. Leave the computer awake with network access. The GitHub App still handles publishing. GitHub-hosted runs use API billing, and this local runner uses your ChatGPT sign-in.
+
+1. Clone the repository after local runner support reaches `main`. From its root, install the app's dependencies and browser, then build the worker image used for isolated verification of implementation PRs.
+
+   ```sh
+   npm ci
+   npx playwright install chromium
+   docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
+   ```
+
+2. Sign in to Codex with ChatGPT in a dedicated local profile.
+
+   ```sh
+   mkdir -p "$HOME/.config/mova-afk/codex"
+   chmod 700 "$HOME/.config/mova-afk" "$HOME/.config/mova-afk/codex"
+   CODEX_HOME="$HOME/.config/mova-afk/codex" codex -c 'cli_auth_credentials_store="file"' login
+   ```
+
+   Choose **Sign in with ChatGPT**. Keep the profile on this computer so Codex can refresh its sign-in. The model's shell runs in a sandbox with the profile and your home directory blocked, except for read access to the Playwright browser cache. Install Node and other tools the model needs in a system-accessible location.
+
+3. Create `$HOME/.config/mova-afk/runner.env` with these settings. Use absolute paths and paste the App's complete PEM, including its BEGIN and END lines, between the quotes. Restrict the file to your OS account with `chmod 600 "$HOME/.config/mova-afk/runner.env"`.
+
+   ```dotenv
+   AFK_CODEX_HOME=/absolute/path/to/.config/mova-afk/codex
+   AFK_APP_ID=123456
+   AFK_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----
+   ...replace with your PEM...
+   -----END RSA PRIVATE KEY-----"
+   ```
+
+4. In the repository's **Settings → Secrets and variables → Actions → Variables**, set `AFK_LOCAL_RUNNER` to `true` so GitHub Actions skips its nightly job. Create the AFK labels and ruleset if still pending.
+5. From the repository root, test a dry run and then start the scheduler.
+
+   ```sh
+   node --env-file="$HOME/.config/mova-afk/runner.env" scripts/afk/local.mjs all --dry-run
+   node --env-file="$HOME/.config/mova-afk/runner.env" scripts/afk/local.mjs --schedule
+   ```
+
+   Keep the scheduler process running. It starts at midnight in `Europe/Lisbon`, follows daylight saving changes, and claims each night once. Use your OS startup service if you want the process to resume after a reboot. Without `--schedule`, the command starts one run immediately.
+
+The local runner stores reports in `afk-output/` and publishes Discussion and PR screenshots to a dedicated `afk/media` branch by default. It links each image at its exact commit. The branch has the same visibility as the repository. To use your own media host, set `AFK_ARTIFACT_URL` and publish the files from the output directory there.
 
 ## Running locally
 
