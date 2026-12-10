@@ -418,3 +418,72 @@ test("build resumes a previously pushed bot branch and caps PRs per run", async 
   assert.match(prs[0].body, /^Fixes #17/)
   assert.equal(prs[1].body, "Fixes #18")
 })
+
+test("the built-in scan prototypes only selected ideas and requires a screenshot before publishing", async () => {
+  const discussions = [discussion(1, ["afk-idea"], { title: "Known duplicate", closed: true })]
+  const { pipeline, issues, log } = fixture({ discussions, maxIdeas: 2 })
+  const seen = []
+  pipeline.worker.scan = (_path, consume) => consume({
+    coverage: ["Ran the browser scan"],
+    ideas: [
+      candidate("Theme switcher", "low", "high"),
+      candidate("Known duplicate", "high", "low"),
+      candidate("Lobby invitations", "high", "low"),
+      { ...candidate("Tile contrast", "medium", "low"), evidenceMedia: [] },
+    ],
+  }, "/media", async idea => {
+    seen.push(idea.title)
+    if (idea.title === "Lobby invitations") throw new Error("Could not capture the proposed state")
+    return { media: "[prototype.png](https://example.org/run)", verification: "The active tile is visible." }
+  })
+  await pipeline.ideate()
+  assert.deepEqual(seen, ["Lobby invitations", "Tile contrast"])
+  assert.equal(discussions.length, 2)
+  assert.equal(discussions[1].title, "Tile contrast")
+  assert.match(discussions[1].body, /## Prototype\n\n\[prototype\.png\][\s\S]*The active tile is visible/)
+  assert.ok(log.some(line => line.includes("Ran the browser scan")))
+  assert.equal(issues.length, 0)
+})
+
+test("dry run with the built-in scan plans screenshots without creating prototypes", async () => {
+  const { pipeline, log } = fixture({ dryRun: true })
+  pipeline.worker.scan = (_path, consume) => consume({ ideas: [candidate("Show the rack")] }, "/media", () =>
+    assert.fail("dry runs should not build the prototype"))
+  await pipeline.ideate()
+  assert.equal(pipeline.failed, false)
+  assert.ok(log.some(line => line.includes("after capturing its prototype screenshot")))
+})
+
+test("prototype source is discarded and only the validated screenshot reaches the artifacts", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "afk-prototype-test-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim()
+  git("init", "--quiet")
+  writeFileSync(join(dir, "app.js"), "export const message = 'original'\n")
+  git("add", "app.js")
+  git("-c", "user.name=Human", "-c", "user.email=human@example.org", "commit", "-qm", "Base")
+  const artifacts = join(dir, "artifacts")
+  const worker = new Worker(dir, git("rev-parse", "HEAD"), artifacts, "https://example.org/run")
+  const screenshot = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2cAAAAASUVORK5CYII=",
+    "base64",
+  )
+  let fake = true
+  const workingCopies = []
+  worker.model = (work, output) => {
+    assert.equal(readFileSync(join(work, "app.js"), "utf8"), "export const message = 'original'\n")
+    workingCopies.push(work)
+    writeFileSync(join(work, "app.js"), "export const message = 'prototype'\n")
+    writeFileSync(join(output, "example.png"), fake ? "not a screenshot" : screenshot)
+    return { screenshot: "example.png", verification: "The screenshot shows the new message." }
+  }
+  await assert.rejects(worker.prototype({ key: "example" }), /does not contain a supported image/)
+  fake = false
+  assert.deepEqual(await worker.prototype({ key: "example" }), {
+    media: "[idea-example.png](https://example.org/run)",
+    verification: "The screenshot shows the new message.",
+  })
+  assert.deepEqual(readFileSync(join(artifacts, "idea-example.png")), screenshot)
+  assert.equal(readFileSync(join(dir, "app.js"), "utf8"), "export const message = 'original'\n")
+  for (const work of workingCopies) assert.throws(() => readFileSync(join(work, "app.js")), { code: "ENOENT" })
+})

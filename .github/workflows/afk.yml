@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,7 +42,8 @@ jobs:
           AFK_MAX_IDEAS: ${{ vars.AFK_MAX_IDEAS || '3' }}
           AFK_MAX_PRS: ${{ vars.AFK_MAX_PRS || '2' }}
           AFK_SPEC_GATE: ${{ vars.AFK_SPEC_GATE || 'true' }}
-          AFK_SCAN_SCRIPT: ${{ vars.AFK_SCAN_SCRIPT || 'scripts/afk-scan.sh' }}
+          AFK_SCAN_SCRIPT: ${{ vars.AFK_SCAN_SCRIPT }}
+          AFK_FOCUS: ${{ vars.AFK_FOCUS }}
           AFK_ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           AFK_MODE: ${{ inputs.mode || 'all' }}
           AFK_DRY_RUN: ${{ inputs.dry_run }}

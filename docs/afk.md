@@ -8,8 +8,8 @@ AFK turns evidence from the existing app scan into Discussions, approved ideas i
 2. Run `scripts/afk-setup.sh` with `AFK_SETUP_TOKEN` set to a separate, temporary token for the bot account that has Administration read/write and the permissions above. The bot account needs temporary repository admin access to configure the ruleset. Revoke the setup token and return the bot to write access after setup. Run with `--dry-run` to see the changes first. Existing labels and unrelated rulesets are preserved. The AFK ruleset applies to the default branch, requires a PR, requires the GitHub Actions `verify` check, requires an approving review from someone other than the last pusher, and has an empty bypass list.
 3. In GitHub Discussions, open **Categories** and create **AFK Ideas** using **Open-ended discussion**. GitHub's public API supports listing categories but has no mutation for creating one. Setup enables Discussions and creates the labels and ruleset before reporting a missing category. Rerun setup to verify the category is present.
 4. Save an OpenAI API key as the Actions secret `CODEX_API_KEY` for the isolated Codex worker. The worker receives this key only for its model tasks. GitHub credentials stay in the pipeline process.
-5. Connect the existing app scan using the adapter contract below, then dispatch **Actions → AFK** with **dry_run** enabled. Use a single scheduler per repository. If an external AFK trigger already exists, disable the Actions schedule and have that trigger run `node scripts/afk/run.mjs all`.
-6. Enable the nightly workflow once the dry run has confirmed the scan handoff, the category, and the bot's repository access.
+5. Dispatch **Actions → AFK** with **dry_run** enabled. Use a single scheduler per repository. If an external AFK trigger already exists, disable the Actions schedule and have that trigger run `node scripts/afk/run.mjs all`.
+6. Enable the nightly workflow once the dry run has confirmed the scan, the category, and the bot's repository access.
 
 ## Approval contract
 
@@ -21,9 +21,13 @@ AFK turns evidence from the existing app scan into Discussions, approved ideas i
 
 Remove the `afk-idea` label to opt a Discussion out, or remove `afk-spec` to opt an issue out. With the gate enabled, removing `afk-build` pauses an implementation. Disable the workflow or remove its `schedule` entry to opt the repository out of nightly runs.
 
-## Scan handoff
+## Scan and prototypes
 
-The scanner owns app startup, UI and UX inspection, logs, errors, performance checks, and candidate generation. Keep its scan instructions in the scanner and have it write `$AFK_SCAN_OUTPUT/ideas.json` plus the named media. Set `AFK_SCAN_SCRIPT` to a repository-relative Bash entry point for the scanner. The default is `scripts/afk-scan.sh`. The workspace snapshot and output directory are mounted at `/repo` and `/output` in the worker. If the existing scan runs outside GitHub Actions, set `AFK_SCAN_REPORT` to its JSON output and put the files beside it. Each candidate uses this shape:
+By default, the worker follows the original skill's app and evidence scan. It starts the app, explores the product, checks browser and runtime output, reads project checks and recent repository activity, and generates ideas before choosing any. The run log records unavailable sources and deferred ideas. The worker uses local test data and receives read-only GitHub context from the pipeline.
+
+After ranking and deduplication, AFK makes a small prototype of each selected idea in a fresh disposable copy of the app. It exercises the proposed behavior in the browser and uploads the screenshot. The Discussion links to that screenshot for approval. The prototype copy is discarded. Approved implementations start from the default branch and the spec.
+
+To use a custom scanner, set `AFK_SCAN_SCRIPT` to a repository-relative Bash entry point that writes `$AFK_SCAN_OUTPUT/ideas.json` and the named screenshots. The workspace snapshot and output directory are mounted at `/repo` and `/output`. For a scan performed elsewhere, set `AFK_SCAN_REPORT` to its JSON output and put the screenshots beside it. Each candidate from a custom scanner or report uses this shape:
 
 ```json
 {
@@ -43,11 +47,11 @@ The scanner owns app startup, UI and UX inspection, logs, errors, performance ch
 }
 ```
 
-Use a screenshot or short recording of the proposed experience as the prototype. Evidence media is optional. Store any repro steps, relevant log excerpts, and observations in `evidence`. AFK ranks ideas by impact divided by effort and checks both open and closed Discussions and issues before publishing. The run log and media are retained as a workflow artifact for up to 90 days. Media links open the workflow run where reviewers can download the `afk-run` artifact.
+Use a PNG, JPEG, or WebP screenshot showing the proposed behavior as the prototype. Evidence media is optional. Store any repro steps, relevant log excerpts, and observations in `evidence`. AFK ranks ideas by impact divided by effort and checks both open and closed Discussions and issues before publishing. The run log and media are retained as a workflow artifact for up to 90 days. Media links open the workflow run where reviewers can download the `afk-run` artifact.
 
 ## Running locally
 
-Use Node.js 22 or later. For work that invokes the scan adapter or Codex, build the worker image with `docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk`. A dry run uses the bot token for reads and skips model drafting and implementation. When using `AFK_SCAN_REPORT`, a dry run can run without Docker.
+Use Node.js 22 or later. For work that invokes the scan adapter or Codex, build the worker image with `docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk`. A dry run uses the bot token for reads. The built-in dry run gathers evidence and plans the prototypes without creating them, drafting specs, or implementing changes. When using `AFK_SCAN_REPORT`, a dry run can run without Docker.
 
 ```sh
 AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run

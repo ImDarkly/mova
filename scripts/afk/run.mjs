@@ -50,9 +50,9 @@ async function run() {
       process.env.AFK_BOT_EMAIL ?? `${bot.id}+afk-bot@users.noreply.github.com`)
   }
   const worker = {
-    scan: (report, consume) => report
+    scan: (report, consume, context) => report
       ? new Worker(cwd, null, output, process.env.AFK_ARTIFACT_URL).scan(report, consume)
-      : getWorker().scan(report, consume),
+      : getWorker().scan(report, consume, context),
     publishMedia: (...args) => new Worker(cwd, null, output, process.env.AFK_ARTIFACT_URL).publishMedia(...args),
     spec: discussion => getWorker().spec(discussion),
     answer: (discussion, questions) => getWorker().answer(discussion, questions),

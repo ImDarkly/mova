@@ -123,7 +123,12 @@ export class Pipeline {
         this.log(`${config.dryRun ? "Would restore" : "Restored"} afk-idea on #${discussion.number}`)
       })
     }
-    await this.worker.scan(reportPath, async (report, mediaDir) => {
+    await this.worker.scan(reportPath, async (report, mediaDir, prototype) => {
+      for (const [field, prefix] of [["coverage", "Scan"], ["deferred", "Deferred"]]) {
+        for (const note of Array.isArray(report?.[field]) ? report[field] : []) {
+          if (typeof note === "string") this.log(`${prefix}: ${note.slice(0, 600)}`)
+        }
+      }
       if (!Array.isArray(report?.ideas)) throw new Error("Scan must return an ideas array")
       const ideas = []
       for (const candidate of report.ideas) {
@@ -149,18 +154,25 @@ export class Pipeline {
             this.log(`Skipped “${idea.title}” at the idea cap`)
             return
           }
-          const media = this.worker.publishMedia(mediaDir, text(idea.prototype, "prototype"), `idea-${idea.key}`, config.dryRun)
-          const evidenceMedia = idea.evidenceMedia === undefined ? [] :
-            list(idea.evidenceMedia, "evidence media").map((file, index) =>
-              this.worker.publishMedia(mediaDir, file, `evidence-${idea.key}-${index + 1}`, config.dryRun))
-          const body = discussionBody(idea, media, evidenceMedia)
+          const files = idea.evidenceMedia ?? []
+          if (!Array.isArray(files)) throw new Error("Expected an array of evidence media filenames")
+          const evidenceMedia = files.map((file, index) =>
+            this.worker.publishMedia(mediaDir, text(file, "evidence media filename"), `evidence-${idea.key}-${index + 1}`, config.dryRun))
           attempts++
           // Include attempted writes even if GitHub accepted the create before a network failure.
           pool.push(idea)
+          let media
+          if (!prototype) {
+            media = this.worker.publishMedia(mediaDir, text(idea.prototype, "prototype"), `idea-${idea.key}`, config.dryRun, true)
+          } else if (!config.dryRun) {
+            const result = await prototype(idea)
+            media = `${result.media}\n\n${result.verification}`
+          }
           if (config.dryRun) {
-            this.log(`Would create Discussion “${idea.title}” in AFK Ideas with afk-idea`)
+            this.log(`Would create Discussion “${idea.title}” in AFK Ideas with afk-idea${prototype ? " after capturing its prototype screenshot" : ""}`)
             return
           }
+          const body = discussionBody(idea, media, evidenceMedia)
           const discussion = await client.create_discussion(info.node_id, category.id, idea.title, body)
           await this.add(discussion, "afk-idea")
           await client.updateDiscussionBody(discussion, body.replace(pendingLabel + "\n\n", ""))
@@ -168,6 +180,20 @@ export class Pipeline {
         })
       }
       if (!ideas.length) this.log("No valid ideas from the scan")
+    }, async () => {
+      const summarize = items => items.slice(0, 30).map(item => ({
+        title: item.title, url: item.html_url ?? item.url, body: item.body?.slice(0, 1000),
+      }))
+      let pulls = []
+      try {
+        pulls = await client.restPages("/pulls", { state: "open" })
+      } catch {
+        this.log("Scan: Open pull request metadata was unavailable")
+      }
+      return {
+        discussions: summarize(discussions), issues: summarize(issues.filter(issue => issue.state === "open")),
+        pullRequests: summarize(pulls), openBranches: pulls.map(pr => pr.head.ref).slice(0, 30),
+      }
     })
   }
 

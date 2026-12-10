@@ -65,34 +65,63 @@ export class Worker {
     }
   }
 
-  model(work, output, instructions, data) {
+  model(work, output, instructions, data, timeout) {
     if (!process.env.CODEX_API_KEY) throw new Error("CODEX_API_KEY is required for the Codex worker")
     rmSync(join(output, "response.json"), { force: true })
     const prompt = `${modelPreamble}\n\n${instructions}\n\nInput data (JSON):\n${JSON.stringify(data)}`
     const response = this.container(work, output, [
       "codex", "exec", "--ephemeral", "--skip-git-repo-check",
       "--dangerously-bypass-approvals-and-sandbox", "--output-last-message", "/output/response.json", "-",
-    ], { input: prompt, model: true })
+    ], { input: prompt, model: true, timeout })
     if (!response.ok) throw new Error("Codex worker failed")
     return readJson(output, "response.json")
   }
 
-  async scan(reportPath, consume) {
+  async scan(reportPath, consume, getContext) {
     if (reportPath) {
       const path = resolve(reportPath)
       return consume(readJson(resolve(path, ".."), basename(path)), resolve(path, ".."))
     }
-    const scanScript = process.env.AFK_SCAN_SCRIPT ?? "scripts/afk-scan.sh"
+    const scanScript = process.env.AFK_SCAN_SCRIPT
+    if (!scanScript) {
+      const instructions = readFileSync(new URL("../../.agents/skills/afk/references/scan.md", import.meta.url), "utf8")
+      const history = command("git", ["log", this.base, "-50", "--format=%h %s"], { cwd: this.cwd }).toString()
+      const context = await getContext()
+      return this.sandbox(async ({ work, output }) => {
+        const report = this.model(work, output, `${instructions}
+
+Use Playwright on the local dev server. The worker has no connected service credentials. Use only the GitHub metadata supplied below and mark other unavailable sources in coverage. Keep working notes in /output/scan-notes.md during exploration.
+Return {coverage: string[], deferred: string[], ideas: [{title, problem, evidence, proposal, impact, effort, justification, evidenceMedia?: string[]}]}.
+Summarize ideas left in the notes and why in deferred. Give candidates with reproducible evidence and small screenshot-ready proposals. Use one paragraph each for problem and proposal. Put optional evidence screenshots in /output and return their filenames. The pipeline chooses candidates for prototyping after this scan.`,
+        { ...context, recentCommits: history, focus: process.env.AFK_FOCUS || null }, 45 * 60_000)
+        return consume(report, output, idea => this.prototype(idea))
+      })
+    }
     if (!/^[\w./-]+$/.test(scanScript) || scanScript.split("/").includes("..") || scanScript.startsWith("/")) {
       throw new Error("AFK_SCAN_SCRIPT must be a repository-relative script")
     }
     return this.sandbox(async ({ work, output }) => {
       if (!lstatSync(join(work, scanScript), { throwIfNoEntry: false })?.isFile()) {
-        throw new Error("Scan adapter is missing. Supply AFK_SCAN_SCRIPT or AFK_SCAN_REPORT.")
+        throw new Error("The configured AFK_SCAN_SCRIPT is missing from the default branch.")
       }
       const result = this.container(work, output, ["bash", scanScript])
       if (!result.ok) throw new Error("Existing scan failed")
       return consume(readJson(output, "ideas.json"), output)
+    })
+  }
+
+  prototype(idea) {
+    return this.sandbox(({ work, output }) => {
+      const result = this.model(work, output, `Make a small, disposable prototype of this idea in /repo.
+Reuse the repository's components, tokens and copy conventions. Use local test data. Start the app and exercise the feature in Playwright. Check both themes and phone width when relevant. Compare the same surface with its original behavior. Capture a real screenshot showing the proposal in use and save it under /output. For a nonvisual change, show its observable result in the app or a representative local workflow. Do not stage, commit, publish, or supply source code. Return {screenshot: string, verification: string} with the filename and the action or measurement the screenshot demonstrates. If you cannot demonstrate the proposal, return {reason: string}.`, idea)
+      if (!result?.screenshot || typeof result.verification !== "string" || !result.verification.trim()) {
+        const reason = typeof result?.reason === "string" ? result.reason.trim().slice(0, 400) : ""
+        throw new Error(reason || "The worker could not demonstrate the proposed change")
+      }
+      return {
+        media: this.publishMedia(output, result.screenshot, `idea-${idea.key}`, false, true),
+        verification: result.verification.trim().slice(0, 500),
+      }
     })
   }
 
@@ -106,14 +135,23 @@ export class Worker {
       "Answer the pending human questions using the code and evidence. State what is unknown. Return {answer: string}. Make no changes to the checkout.", { discussion, questions }))
   }
 
-  publishMedia(source, filename, key, dryRun = false) {
-    if (!/^[a-zA-Z0-9._-]+$/.test(filename) || !/\.(?:png|jpe?g|webp|mp4|webm)$/i.test(filename)) {
-      throw new Error("Expected a screenshot or recording filename in the scan output directory")
+  publishMedia(source, filename, key, dryRun = false, screenshot = false) {
+    const extension = screenshot ? /\.(?:png|jpe?g|webp)$/i : /\.(?:png|jpe?g|webp|mp4|webm)$/i
+    if (typeof filename !== "string" || !/^[a-zA-Z0-9._-]+$/.test(filename) || !extension.test(filename)) {
+      throw new Error(screenshot ? "Expected a prototype screenshot filename" : "Expected a screenshot or recording filename")
     }
     const path = join(source, filename)
     const stat = lstatSync(path)
     if (!stat.isFile() || !stat.size || stat.size > 20 * 1024 * 1024 || relative(realpathSync(source), realpathSync(path)) !== filename) {
       throw new Error("Artifact must be a local media file between 1 byte and 20 MiB")
+    }
+    if (screenshot) {
+      const header = readFileSync(path).subarray(0, 12)
+      const png = /\.png$/i.test(filename) && header.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
+      const jpeg = /\.jpe?g$/i.test(filename) && header.subarray(0, 3).toString("hex") === "ffd8ff"
+      const webp = /\.webp$/i.test(filename) && header.toString("ascii", 0, 4) === "RIFF" &&
+        header.toString("ascii", 8, 12) === "WEBP"
+      if (!png && !jpeg && !webp) throw new Error("The prototype file does not contain a supported image")
     }
     if (dryRun) return filename
     if (!this.artifactUrl) throw new Error("Set AFK_ARTIFACT_URL to the scheduled run or media hosting URL")

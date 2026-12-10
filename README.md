@@ -160,7 +160,7 @@ The UI tests start their own Vite server and use fixed WebSocket responses, so n
 
 AFK publishes ideas with prototypes as GitHub Discussions, writes specs for discussions labeled `afk-approved`, and opens implementation PRs for eligible specs. Human maintainers review the PRs and decide whether to merge.
 
-Use a dedicated `afk-bot` machine account. Add its repository-scoped `AFK_BOT_TOKEN` and an OpenAI `CODEX_API_KEY` as Actions secrets. Run `scripts/afk-setup.sh` with the bot's temporary administrative `AFK_SETUP_TOKEN`, create the **AFK Ideas** open-ended category in GitHub, and connect the existing scanner. See the [AFK setup and approval guide](docs/afk.md).
+Use a dedicated `afk-bot` machine account. Add its repository-scoped `AFK_BOT_TOKEN` and an OpenAI `CODEX_API_KEY` as Actions secrets. Run `scripts/afk-setup.sh` with the bot's temporary administrative `AFK_SETUP_TOKEN`, create the **AFK Ideas** open-ended category in GitHub, and dispatch a dry run. The built-in scanner follows the original AFK exploration workflow. Before approval, temporary prototypes produce screenshots for the Discussion. See the [AFK setup and approval guide](docs/afk.md).
 
 The workflow is scheduled for `23 2 * * *` (02:23 UTC). Its manual dispatch defaults to dry run. To plan the three stages locally using an existing scan report, run `AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run`.
 
@@ -169,7 +169,8 @@ The workflow is scheduled for `23 2 * * *` (02:23 UTC). Its manual dispatch defa
 | `AFK_MAX_IDEAS` | `3` | Maximum ideas published per run |
 | `AFK_MAX_PRS` | `2` | Maximum implementation PRs per run |
 | `AFK_SPEC_GATE` | `true` | Require `afk-build` on the spec issue |
-| `AFK_SCAN_SCRIPT` | `scripts/afk-scan.sh` | Repository-relative entry point for the existing scan |
+| `AFK_SCAN_SCRIPT` | Unset | Override the built-in scanner with a repository-relative Bash entry point |
+| `AFK_FOCUS` | Unset | Limit the built-in scan to a page, feature, or area |
 | `AFK_SCAN_REPORT` | Unset | Read a scan's JSON and adjacent media files |
 | `AFK_WORKER_IMAGE` | `mova-afk-worker` | Docker image used by the scanner and build worker |
 | `AFK_ARTIFACT_URL` | Workflow run URL in Actions | URL where reviewers access screenshots and recordings |
