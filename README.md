@@ -130,7 +130,7 @@ Open `http://localhost:5173` in a normal window and a private window (or two bro
 ```bash
 npm test            # game-logic unit tests (Vitest), no server needed
 npm run test:ui     # browser regression tests (Playwright)
-npm run verify      # lint + typecheck + unit tests + build, same as CI
+npm run verify      # lint + typecheck + unit and AFK tests + build, same as CI
 ```
 
 The unit tests in `party/lib/*.test.ts` cover placement validation, word extraction and scoring, and the game state: rejected moves leave the board untouched, valid moves score and pass the turn, and disconnected players keep their seat.
@@ -155,3 +155,23 @@ The UI tests start their own Vite server and use fixed WebSocket responses, so n
 - Blank tiles that let the player pick a letter
 - Tile swap
 - Persist room state to Durable Object storage so a game survives a server restart
+
+## Overnight AFK pipeline
+
+AFK publishes ideas with prototypes as GitHub Discussions, writes specs for discussions labeled `afk-approved`, and opens implementation PRs for eligible specs. Human maintainers review the PRs and decide whether to merge.
+
+Use a dedicated `afk-bot` machine account. Add its repository-scoped `AFK_BOT_TOKEN` and an OpenAI `CODEX_API_KEY` as Actions secrets. Run `scripts/afk-setup.sh` with the bot's temporary administrative `AFK_SETUP_TOKEN`, create the **AFK Ideas** open-ended category in GitHub, and dispatch a dry run. The built-in scanner follows the original AFK exploration workflow. Before approval, temporary prototypes produce screenshots for the Discussion. See the [AFK setup and approval guide](docs/afk.md).
+
+The workflow is scheduled for midnight Lisbon time every night using `0 0 * * *` in `Europe/Lisbon`. Its manual dispatch defaults to dry run. To plan the three stages locally using an existing scan report, run `AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run`.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `AFK_MAX_IDEAS` | `3` | Maximum ideas published per run |
+| `AFK_MAX_PRS` | `2` | Maximum implementation PRs per run |
+| `AFK_SPEC_GATE` | `true` | Require `afk-build` on the spec issue |
+| `AFK_SCAN_SCRIPT` | Unset | Override the built-in scanner with a repository-relative Bash entry point |
+| `AFK_FOCUS` | Unset | Limit the built-in scan to a page, feature, or area |
+| `AFK_SCAN_REPORT` | Unset | Read a scan's JSON and adjacent media files |
+| `AFK_WORKER_IMAGE` | `mova-afk-worker` | Docker image used by the scanner and build worker |
+| `AFK_ARTIFACT_URL` | Workflow run URL in Actions | URL where reviewers access screenshots and recordings |
+| `AFK_OUTPUT_DIR` | `afk-output/` | Run log and media output directory |
