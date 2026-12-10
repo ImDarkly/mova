@@ -2,7 +2,8 @@ name: AFK
 
 on:
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "0 0 * * *"
+      timezone: "Europe/Lisbon"
   workflow_dispatch:
     inputs:
       mode:

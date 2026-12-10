@@ -162,7 +162,7 @@ AFK publishes ideas with prototypes as GitHub Discussions, writes specs for disc
 
 Use a dedicated `afk-bot` machine account. Add its repository-scoped `AFK_BOT_TOKEN` and an OpenAI `CODEX_API_KEY` as Actions secrets. Run `scripts/afk-setup.sh` with the bot's temporary administrative `AFK_SETUP_TOKEN`, create the **AFK Ideas** open-ended category in GitHub, and dispatch a dry run. The built-in scanner follows the original AFK exploration workflow. Before approval, temporary prototypes produce screenshots for the Discussion. See the [AFK setup and approval guide](docs/afk.md).
 
-The workflow is scheduled for `23 2 * * *` (02:23 UTC). Its manual dispatch defaults to dry run. To plan the three stages locally using an existing scan report, run `AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run`.
+The workflow is scheduled for midnight Lisbon time every night using `0 0 * * *` in `Europe/Lisbon`. Its manual dispatch defaults to dry run. To plan the three stages locally using an existing scan report, run `AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run`.
 
 | Option | Default | Effect |
 | --- | --- | --- |

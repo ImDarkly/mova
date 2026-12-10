@@ -1,6 +1,6 @@
 # AFK
 
-AFK turns evidence from the existing app scan into Discussions, approved ideas into spec issues, and eligible specs into implementation PRs. The nightly GitHub Actions workflow runs at 02:23 UTC on the default branch. The bot account creates the Discussions, comments, issues, branches, and PRs. Review and merge decisions belong to human maintainers.
+AFK turns evidence from the existing app scan into Discussions, approved ideas into spec issues, and eligible specs into implementation PRs. The nightly GitHub Actions workflow runs at midnight Lisbon time every night on the default branch. The `Europe/Lisbon` timezone follows daylight saving time. The bot account creates the Discussions, comments, issues, branches, and PRs. Review and merge decisions belong to human maintainers.
 
 ## Set up the repository
 
