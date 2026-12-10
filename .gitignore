@@ -28,3 +28,6 @@ dist-ssr
 
 # Wrangler / PartyServer
 .wrangler/
+
+# AFK run artifacts
+/afk-output/

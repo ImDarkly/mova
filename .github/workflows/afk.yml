@@ -1,0 +1,61 @@
+name: AFK
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [all, ideate, spec, build]
+        default: all
+      dry_run:
+        type: boolean
+        default: true
+
+concurrency:
+  group: afk-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  afk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    if: github.ref_name == github.event.repository.default_branch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare isolated AFK worker
+        run: docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
+      - name: Run pipeline
+        env:
+          AFK_BOT_TOKEN: ${{ secrets.AFK_BOT_TOKEN }}
+          CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
+          AFK_MAX_IDEAS: ${{ vars.AFK_MAX_IDEAS || '3' }}
+          AFK_MAX_PRS: ${{ vars.AFK_MAX_PRS || '2' }}
+          AFK_SPEC_GATE: ${{ vars.AFK_SPEC_GATE || 'true' }}
+          AFK_SCAN_SCRIPT: ${{ vars.AFK_SCAN_SCRIPT || 'scripts/afk-scan.sh' }}
+          AFK_ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AFK_MODE: ${{ inputs.mode || 'all' }}
+          AFK_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=("$AFK_MODE")
+          if [[ "$AFK_DRY_RUN" == true ]]; then
+            args+=(--dry-run)
+          fi
+          node scripts/afk/run.mjs "${args[@]}"
+      - name: Upload AFK run log and media
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afk-run
+          path: afk-output/
+          if-no-files-found: warn
+          retention-days: 90
