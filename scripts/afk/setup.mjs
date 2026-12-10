@@ -1,13 +1,13 @@
 import { resolve } from "node:path"
-import { CATEGORY, GitHub, LABELS } from "./github.mjs"
+import { CATEGORY, LABELS } from "./github.mjs"
+import { connectGitHub } from "./auth.mjs"
 import { repoFromOrigin } from "./git.mjs"
 
 async function setup() {
   const dryRun = process.argv.includes("--dry-run")
   if (process.argv.slice(2).some(arg => arg !== "--dry-run")) throw new Error("Usage: scripts/afk-setup.sh [--dry-run]")
   const repo = repoFromOrigin(resolve(import.meta.dirname, "../.."))
-  const client = new GitHub(repo, process.env.AFK_SETUP_TOKEN ?? process.env.AFK_BOT_TOKEN, { dryRun })
-  await client.verifyIdentity()
+  const { client } = await connectGitHub(repo, { dryRun, setup: true })
   const info = await client.repoInfo()
   const set = async (message, path, method, data, repeatable = true) => {
     console.log(`${dryRun ? "Would " : ""}${message}`)

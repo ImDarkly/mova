@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { GitHub, LABELS } from "./github.mjs"
+import { LABELS } from "./github.mjs"
+import { connectGitHub } from "./auth.mjs"
 import { command, repoFromOrigin } from "./git.mjs"
 import { Pipeline } from "./pipeline.mjs"
 import { Worker } from "./worker.mjs"
@@ -10,7 +11,7 @@ const cwd = resolve(import.meta.dirname, "../..")
 const output = resolve(process.env.AFK_OUTPUT_DIR ?? resolve(cwd, "afk-output"))
 const date = new Date().toISOString().slice(0, 10)
 const logFile = resolve(output, `afk-run-${date}.md`)
-const secrets = [process.env.AFK_BOT_TOKEN, process.env.CODEX_API_KEY, process.env.AFK_SETUP_TOKEN].filter(Boolean)
+const secrets = [process.env.AFK_BOT_TOKEN, process.env.CODEX_API_KEY, process.env.AFK_SETUP_TOKEN, process.env.AFK_APP_PRIVATE_KEY].filter(Boolean)
 function log(value) {
   const clean = secrets.reduce((line, secret) => line.replaceAll(secret, "[redacted]"), value)
     .replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
@@ -36,29 +37,29 @@ async function run() {
   const gate = process.env.AFK_SPEC_GATE ?? "true"
   if (!["true", "false"].includes(gate)) throw new Error("AFK_SPEC_GATE must be true or false")
   const config = { dryRun, gate: gate === "true", maxIdeas: max("AFK_MAX_IDEAS", 3), maxPrs: max("AFK_MAX_PRS", 2) }
-  const client = new GitHub(repoFromOrigin(cwd), process.env.AFK_BOT_TOKEN, { dryRun })
-  const bot = await client.verifyIdentity()
+  const { client, bot } = await connectGitHub(repoFromOrigin(cwd), { dryRun, onSecret: secret => secrets.push(secret) })
   const [info, labels] = await Promise.all([client.repoInfo(), client.labelIds()])
   if (!dryRun && Object.keys(LABELS).some(label => !labels[label])) throw new Error("Run AFK setup to provision the required labels")
   let base
-  const getWorker = () => {
+  const getWorker = async () => {
     if (!base) {
-      client.fetchDefault(cwd, info.default_branch)
+      await client.fetchDefault(cwd, info.default_branch)
       base = command("git", ["rev-parse", "FETCH_HEAD"], { cwd }).toString().trim()
     }
     return new Worker(cwd, base, output, process.env.AFK_ARTIFACT_URL,
-      process.env.AFK_BOT_EMAIL ?? `${bot.id}+afk-bot@users.noreply.github.com`)
+      process.env.AFK_BOT_EMAIL ?? `${bot.id}+${bot.login}@users.noreply.github.com`, bot.login)
   }
   const worker = {
-    scan: (report, consume, context) => report
-      ? new Worker(cwd, null, output, process.env.AFK_ARTIFACT_URL).scan(report, consume)
-      : getWorker().scan(report, consume, context),
+    scan: async (report, consume, context) => {
+      const scanner = report ? new Worker(cwd, null, output, process.env.AFK_ARTIFACT_URL) : await getWorker()
+      return scanner.scan(report, consume, context)
+    },
     publishMedia: (...args) => new Worker(cwd, null, output, process.env.AFK_ARTIFACT_URL).publishMedia(...args),
-    spec: discussion => getWorker().spec(discussion),
-    answer: (discussion, questions) => getWorker().answer(discussion, questions),
-    build: issue => getWorker().build(issue),
+    spec: async discussion => (await getWorker()).spec(discussion),
+    answer: async (discussion, questions) => (await getWorker()).answer(discussion, questions),
+    build: async issue => (await getWorker()).build(issue),
   }
-  const pipeline = new Pipeline({ client, worker, info, labels, config, log, cwd })
+  const pipeline = new Pipeline({ client, worker, info, labels, config, log, cwd, botLogin: bot.login })
   log(`${dryRun ? "Dry run for" : "Run for"} ${client.repo} (${info.default_branch})`)
   for (const stage of stages) {
     appendFileSync(logFile, `\n## ${stage}\n\n`)

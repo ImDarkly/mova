@@ -1,9 +1,11 @@
+import { generateKeyPairSync, verify } from "node:crypto"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { connectGitHub } from "./auth.mjs"
 import { GitHub, hasLabel, search_duplicates } from "./github.mjs"
 import { approvedIdea, branchName, Pipeline, readyToBuild } from "./pipeline.mjs"
 import { Worker } from "./worker.mjs"
@@ -383,7 +385,7 @@ test("the repo CLI plans discussions, issues and PRs and redacts its run log", t
   execFileSync("git", ["remote", "add", "origin", `https://github.com/${repo}.git`], { cwd: dir })
   const stdout = execFileSync(process.execPath, ["--import", setup, "scripts/afk/run.mjs", "all", "--dry-run"], {
     cwd: dir,
-    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_SCAN_REPORT: report,
+    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_APP_ID: "", AFK_APP_PRIVATE_KEY: "", AFK_SCAN_REPORT: report,
       AFK_OUTPUT_DIR: dir, AFK_SPEC_GATE: "false", AFK_MAX_IDEAS: "3", AFK_MAX_PRS: "2" },
     encoding: "utf8",
   })
@@ -486,4 +488,46 @@ test("prototype source is discarded and only the validated screenshot reaches th
   assert.deepEqual(readFileSync(join(artifacts, "idea-example.png")), screenshot)
   assert.equal(readFileSync(join(dir, "app.js"), "utf8"), "export const message = 'original'\n")
   for (const work of workingCopies) assert.throws(() => readFileSync(join(work, "app.js")), { code: "ENOENT" })
+})
+
+test("GitHub App tokens are scoped, refreshed, and used without a machine account", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
+  let now = Date.parse("2026-12-10T00:00:00Z")
+  const secrets = []
+  const login = "mova-afk[bot]"
+  const { client, bot } = await connectGitHub(repo, {
+    env: { AFK_APP_ID: "123", AFK_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs1", format: "pem" }) },
+    now: () => now,
+    dryRun: true,
+    onSecret: secret => secrets.push(secret),
+    request: async (target, options) => {
+      const path = new URL(target).pathname
+      const token = options.headers.authorization.slice("Bearer ".length)
+      if (path === "/app" || path.endsWith("/installation") || path.endsWith("/access_tokens")) {
+        const [header, payload, signature] = token.split(".")
+        assert.ok(verify("RSA-SHA256", Buffer.from(`${header}.${payload}`), publicKey, Buffer.from(signature, "base64url")))
+        assert.equal(JSON.parse(Buffer.from(payload, "base64url")).iss, "123")
+        if (path === "/app") return json({ id: 123, slug: "mova-afk" })
+        if (path.endsWith("/installation")) return json({ id: 42, app_id: 123 })
+        assert.equal(path, "/app/installations/42/access_tokens")
+        assert.deepEqual(JSON.parse(options.body), {
+          repositories: ["mova"],
+          permissions: { contents: "write", discussions: "write", issues: "write", pull_requests: "write", metadata: "read" },
+        })
+        return json({ token: `installation-${secrets.length + 1}`, expires_at: new Date(now + 3_600_000).toISOString() })
+      }
+      assert.equal(token, secrets.at(-1))
+      if (path === `/users/${encodeURIComponent(login)}`) return json({ login, id: 456, type: "Bot" })
+      assert.equal(path, "/repos/ImDarkly/mova")
+      return json({ default_branch: "main" })
+    },
+  })
+  assert.equal(bot.login, login)
+  assert.deepEqual(secrets, ["installation-1"])
+  await client.repoInfo()
+  assert.deepEqual(secrets, ["installation-1"])
+  now += 3_550_000
+  await Promise.all([client.repoInfo(), client.repoInfo()])
+  assert.deepEqual(secrets, ["installation-1", "installation-2"])
+  await assert.rejects(client.create_issue("a spec", "body"), /writes are disabled/)
 })

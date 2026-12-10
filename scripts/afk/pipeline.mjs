@@ -82,8 +82,8 @@ function linkedIssue(discussion, issues) {
 }
 
 export class Pipeline {
-  constructor({ client, worker, info, labels, config, log, cwd }) {
-    Object.assign(this, { client, worker, info, labels, config, log, cwd })
+  constructor({ client, worker, info, labels, config, log, cwd, botLogin = BOT }) {
+    Object.assign(this, { client, worker, info, labels, config, log, cwd, botLogin })
     this.plannedIssues = []
     this.failed = false
   }
@@ -110,9 +110,9 @@ export class Pipeline {
     const [discussions, issues] = await Promise.all([client.list_discussions(), client.listIssues()])
     const pool = [...discussions, ...issues].filter(item =>
       hasLabel(item, "afk-idea") || hasLabel(item, "afk-spec") ||
-      (item.author?.login === BOT && /^<!-- afk-idea:[a-f0-9]{20} -->/.test(item.body)),
+      (item.author?.login === this.botLogin && /^<!-- afk-idea:[a-f0-9]{20} -->/.test(item.body)),
     )
-    for (const discussion of discussions.filter(item => item.author?.login === BOT &&
+    for (const discussion of discussions.filter(item => item.author?.login === this.botLogin &&
       /^<!-- afk-idea:[a-f0-9]{20} -->/.test(item.body) && !item.closed &&
       item.body.includes(pendingLabel) && !hasLabel(item, "afk-rejected") && !hasLabel(item, "afk-spec"))) {
       await this.tryItem(`Repair discussion #${discussion.number}`, async () => {
@@ -217,7 +217,7 @@ export class Pipeline {
         const marker = `<!-- afk-spec-link:${discussion.number} -->`
         const comments = await client.discussionComments(discussion.id)
         const previousLink = comments.find(comment =>
-          comment.body?.includes(marker) && comment.author?.login === BOT)
+          comment.body?.includes(marker) && comment.author?.login === this.botLogin)
         if (previousLink && !issue) {
           this.log(`Skipped #${discussion.number} because a previous spec link exists`)
           return
@@ -254,9 +254,9 @@ export class Pipeline {
   async answer(discussion) {
     const { client, config } = this
     const comments = await client.discussionComments(discussion.id, true)
-    const answered = new Set(comments.filter(comment => comment.author?.login === BOT).flatMap(comment =>
+    const answered = new Set(comments.filter(comment => comment.author?.login === this.botLogin).flatMap(comment =>
       [...(comment.body ?? "").matchAll(/<!-- afk-answered:([a-f0-9]{20}) -->/g)].map(match => match[1])))
-    const human = comments.filter(comment => comment.author?.login && comment.author.login !== BOT &&
+    const human = comments.filter(comment => comment.author?.login && comment.author.login !== this.botLogin &&
       !comment.author.login.endsWith("[bot]") && comment.body?.trim())
     const questions = human.filter(comment => !answered.has(digest(comment.id + comment.body)))
     if (!human.length) {
@@ -309,7 +309,7 @@ export class Pipeline {
         if (existing) {
           const marker = `<!-- afk-build:${issue.number} -->\n\n`
           const [subject, savedBody] = existing.commit.message.split(marker)
-          if (existing.author?.login !== BOT || subject !== `AFK: implement issue #${issue.number}\n\n` || !savedBody?.startsWith(`Fixes #${issue.number}\n`)) {
+          if (existing.author?.login !== this.botLogin || subject !== `AFK: implement issue #${issue.number}\n\n` || !savedBody?.startsWith(`Fixes #${issue.number}\n`)) {
             throw new Error("The existing branch is missing the AFK build record")
           }
           body = savedBody
@@ -320,7 +320,7 @@ export class Pipeline {
           } catch (error) {
             const marker = `<!-- afk-build-failure:${digest(issue.body ?? "")} -->`
             const comments = await client.restPages(`/issues/${issue.number}/comments`)
-            if (!comments.some(comment => comment.user?.login === BOT && comment.body?.includes(marker))) {
+            if (!comments.some(comment => comment.user?.login === this.botLogin && comment.body?.includes(marker))) {
               await client.comment(issue, `AFK attempted the implementation.\n\n${error.message.replace(/\.?$/, ".")}\n\nUpdate the spec as needed and remove afk-needs-info to retry.\n\n${marker}`)
             }
             await this.add(issue, "afk-needs-info")

@@ -38,6 +38,8 @@ jobs:
         run: docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
       - name: Run pipeline
         env:
+          AFK_APP_ID: ${{ vars.AFK_APP_ID }}
+          AFK_APP_PRIVATE_KEY: ${{ secrets.AFK_APP_PRIVATE_KEY }}
           AFK_BOT_TOKEN: ${{ secrets.AFK_BOT_TOKEN }}
           CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
           AFK_MAX_IDEAS: ${{ vars.AFK_MAX_IDEAS || '3' }}

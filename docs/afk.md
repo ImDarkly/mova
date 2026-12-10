@@ -1,15 +1,18 @@
 # AFK
 
-AFK turns evidence from the existing app scan into Discussions, approved ideas into spec issues, and eligible specs into implementation PRs. The nightly GitHub Actions workflow runs at midnight Lisbon time every night on the default branch. The `Europe/Lisbon` timezone follows daylight saving time. The bot account creates the Discussions, comments, issues, branches, and PRs. Review and merge decisions belong to human maintainers.
+AFK turns evidence from the existing app scan into Discussions, approved ideas into spec issues, and eligible specs into implementation PRs. The nightly GitHub Actions workflow runs at midnight Lisbon time every night on the default branch. The `Europe/Lisbon` timezone follows daylight saving time. The GitHub App's bot creates the Discussions, comments, issues, branches, and PRs. Review and merge decisions belong to human maintainers.
 
 ## Set up the repository
 
-1. Give the dedicated machine account `afk-bot` write access to this repository. Create a fine-grained token scoped to this repository with Discussions read/write, Issues read/write, Contents read/write, Pull requests read/write, and Metadata read. Store it as the Actions secret `AFK_BOT_TOKEN`. GitHub grants Contents write at repository scope. The ruleset protects the default branch, and the runner only pushes new `afk/<issue-number>-<slug>` branches.
-2. Run `scripts/afk-setup.sh` with `AFK_SETUP_TOKEN` set to a separate, temporary token for the bot account that has Administration read/write and the permissions above. The bot account needs temporary repository admin access to configure the ruleset. Revoke the setup token and return the bot to write access after setup. Run with `--dry-run` to see the changes first. Existing labels and unrelated rulesets are preserved. The AFK ruleset applies to the default branch, requires a PR, requires the GitHub Actions `verify` check, requires an approving review from someone other than the last pusher, and has an empty bypass list.
-3. In GitHub Discussions, open **Categories** and create **AFK Ideas** using **Open-ended discussion**. GitHub's public API supports listing categories but has no mutation for creating one. Setup enables Discussions and creates the labels and ruleset before reporting a missing category. Rerun setup to verify the category is present.
-4. Save an OpenAI API key as the Actions secret `CODEX_API_KEY` for the isolated Codex worker. The worker receives this key only for its model tasks. GitHub credentials stay in the pipeline process.
+1. In your existing GitHub account, open [Developer settings → New GitHub App](https://github.com/settings/apps/new). Choose a unique name such as `mova-afk` and use the repository URL as the homepage. Clear **Active** under **Webhook** and select **Only on this account** for installation scope.
+2. Grant the App these **repository permissions**: **Discussions**, **Issues**, **Contents**, and **Pull requests** read/write, and **Metadata** read. Install the App on **Only select repositories** and choose `mova`. The App posts under the bot identity GitHub assigns to it, such as `mova-afk[bot]`.
+3. Copy the **App ID** from the App settings and add it as the Actions repository variable `AFK_APP_ID`. Under **Private keys**, generate a key and save the complete PEM as the Actions secret `AFK_APP_PRIVATE_KEY`. Save an OpenAI API key as the Actions secret `CODEX_API_KEY`. The runner creates short-lived installation tokens scoped to this repository and refreshes them as needed. The isolated Codex worker receives only the model credential.
+4. In GitHub Discussions, create **AFK Ideas** using **Open-ended discussion** if it is missing. In the repository's **Labels** page, create `afk-idea`, `afk-approved`, `afk-rejected`, `afk-needs-info`, `afk-spec`, and `afk-build`. In **Settings → Rules → Rulesets**, create an active branch ruleset targeting the default branch. Block deletion and force pushes, require a PR with one approval from someone other than the last pusher, require the GitHub Actions `verify` check with the branch up to date, and leave the bypass list empty.
 5. Dispatch **Actions → AFK** with **dry_run** enabled. Use a single scheduler per repository. If an external AFK trigger already exists, disable the Actions schedule and have that trigger run `node scripts/afk/run.mjs all`.
-6. Enable the nightly workflow once the dry run has confirmed the scan, the category, and the bot's repository access.
+
+Repository owners can provision the labels and ruleset in the GitHub UI with the standard App permissions above. To use `scripts/afk-setup.sh` instead, grant the App **Administration** read/write temporarily and run the script locally with the App credentials. Use `--dry-run` to preview changes. Remove Administration from the App when setup is complete. Category creation uses the GitHub UI.
+
+Existing `afk-bot` machine account installations can continue using `AFK_BOT_TOKEN` without App settings. For those installations, the setup script also accepts `AFK_SETUP_TOKEN` for the bot's administrative credential.
 
 ## Approval contract
 
@@ -51,7 +54,7 @@ Use a PNG, JPEG, or WebP screenshot showing the proposed behavior as the prototy
 
 ## Running locally
 
-Use Node.js 22 or later. For work that invokes the scan adapter or Codex, build the worker image with `docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk`. A dry run uses the bot token for reads. The built-in dry run gathers evidence and plans the prototypes without creating them, drafting specs, or implementing changes. When using `AFK_SCAN_REPORT`, a dry run can run without Docker.
+Use Node.js 22 or later and supply `AFK_APP_ID` and `AFK_APP_PRIVATE_KEY` in the environment. For work that invokes the scan adapter or Codex, build the worker image with `docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk`. A dry run uses the installation token for repository reads. The built-in dry run gathers evidence and plans the prototypes without creating them, drafting specs, or implementing changes. When using `AFK_SCAN_REPORT`, a dry run can run without Docker.
 
 ```sh
 AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run
