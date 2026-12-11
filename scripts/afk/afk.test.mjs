@@ -4,7 +4,7 @@ import { localModelConfig } from "./local-model.mjs"
 import { generateKeyPairSync, verify } from "node:crypto"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -613,10 +613,37 @@ test("Windows worker has an isolated Codex profile and requires no POSIX user ID
   assert.equal(config.env.PLAYWRIGHT_BROWSERS_PATH, `${local}\\ms-playwright`)
   assert.equal(config.env.AFK_APP_PRIVATE_KEY, undefined)
   assert.equal(config.env.CODEX_API_KEY, undefined)
-  assert.ok(config.config.includes('windows.sandbox="elevated"'))
+  assert.ok(config.config.includes('windows.sandbox="mxc"'))
+  assert.ok(config.config.includes("windows.allow_mxc=true"))
+  const elevated = localModelConfig(work, output, { platform: "win32", source: variables, home, windowsSandbox: "elevated" })
+  assert.ok(elevated.config.includes('windows.sandbox="elevated"'))
+  assert.ok(elevated.config.includes("windows.allow_mxc=false"))
+  assert.ok(elevated.config.some(arg => arg.includes(`${JSON.stringify(profile)} = "deny"`)))
   assert.ok(config.config.some(arg => arg.includes(`${JSON.stringify(profile)} = "deny"`)))
   assert.deepEqual(dockerUserArgs("win32", {}), [])
   assert.deepEqual(hostEnvironment("win32", variables), {
     Path: variables.Path, SystemRoot: "C:\\Windows", UserProfile: home, LOCALAPPDATA: local,
   })
+})
+
+test("the local command loads saved credentials and defaults to a dry run", t => {
+  const dir = mkdtempSync(join(tmpdir(), "afk-local-command-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const scripts = join(dir, "scripts", "afk")
+  const local = process.platform === "win32" ? join(dir, "mova-afk") : join(dir, ".config/mova-afk")
+  mkdirSync(scripts, { recursive: true })
+  mkdirSync(local, { recursive: true })
+  cpSync(join(import.meta.dirname, "local.mjs"), join(scripts, "local.mjs"))
+  writeFileSync(join(local, "runner.env"), "AFK_APP_ID=123\nAFK_APP_PRIVATE_KEY=test\n")
+  writeFileSync(join(scripts, "run.mjs"), `
+    console.log(JSON.stringify({ args: process.argv.slice(2), appConfigured: !!process.env.AFK_APP_ID }))
+  `)
+  const env = { ...process.env, HOME: dir, LOCALAPPDATA: dir }
+  delete env.AFK_APP_ID
+  delete env.AFK_APP_PRIVATE_KEY
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [join(scripts, "local.mjs"), ...args], {
+    cwd: dir, env, encoding: "utf8",
+  }))
+  assert.deepEqual(run(), { args: ["all", "--dry-run"], appConfigured: true })
+  assert.deepEqual(run("--live"), { args: ["all"], appConfigured: true })
 })
