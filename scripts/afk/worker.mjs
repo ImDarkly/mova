@@ -27,13 +27,13 @@ export class Worker {
     const output = join(dir, "output")
     const env = { ...gitEnvironment(), GIT_INDEX_FILE: join(dir, "index"), GIT_WORK_TREE: work }
     const git = (args, input, overrides) => command("git", [
-      "-c", `core.hooksPath=${join(dir, "disabled-hooks")}`, ...args,
+      "-c", `core.hooksPath=${join(dir, "disabled-hooks")}`, "-c", "core.autocrlf=false", ...args,
     ], { cwd: this.cwd, env: { ...env, ...overrides }, input }).toString()
     mkdirSync(work)
     mkdirSync(output)
     try {
       command("tar", ["-xf", "-", "-C", work], {
-        input: command("git", ["archive", this.base], { cwd: this.cwd }),
+        input: command("git", ["-c", "core.autocrlf=false", "archive", this.base], { cwd: this.cwd, env: gitEnvironment() }),
       })
       return await task({ work, output, git })
     } finally {

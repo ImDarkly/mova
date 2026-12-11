@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url"
 import { dockerUserArgs, hostEnvironment } from "./host.mjs"
 import { localModelConfig } from "./local-model.mjs"
 import { generateKeyPairSync, verify } from "node:crypto"
@@ -385,7 +386,7 @@ test("the repo CLI plans discussions, issues and PRs and redacts its run log", t
   cpSync(import.meta.dirname, join(dir, "scripts/afk"), { recursive: true })
   execFileSync("git", ["init", "--quiet"], { cwd: dir })
   execFileSync("git", ["remote", "add", "origin", `https://github.com/${repo}.git`], { cwd: dir })
-  const stdout = execFileSync(process.execPath, ["--import", setup, "scripts/afk/run.mjs", "all", "--dry-run"], {
+  const stdout = execFileSync(process.execPath, ["--import", pathToFileURL(setup).href, "scripts/afk/run.mjs", "all", "--dry-run"], {
     cwd: dir,
     env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_APP_ID: "", AFK_APP_PRIVATE_KEY: "", AFK_CODEX_HOME: "", AFK_SCAN_REPORT: report,
       AFK_OUTPUT_DIR: dir, AFK_SPEC_GATE: "false", AFK_MAX_IDEAS: "3", AFK_MAX_PRS: "2" },
