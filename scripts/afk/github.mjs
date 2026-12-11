@@ -31,7 +31,7 @@ export class GitHub {
     if (!token) throw new Error("AFK_BOT_TOKEN is required")
     this.repo = repo
     this.path = `/repos/${repo}`
-    this.token = token
+    this.getToken = typeof token === "function" ? token : () => token
     this.request = request
     this.pause = pause
     this.dryRun = dryRun
@@ -40,12 +40,13 @@ export class GitHub {
   async api(path, { method = "GET", data, read = method === "GET", repeatable = read } = {}) {
     if (this.dryRun && !read) throw new Error("GitHub writes are disabled in dry run")
     for (let attempt = 0; attempt < 4; attempt++) {
+      const token = await this.getToken()
       let response
       try {
         response = await this.request(`https://api.github.com${path}`, {
           method,
           headers: {
-            authorization: `Bearer ${this.token}`,
+            authorization: `Bearer ${token}`,
             accept: "application/vnd.github+json",
             "x-github-api-version": "2022-11-28",
             "content-type": "application/json",
@@ -275,6 +276,35 @@ export class GitHub {
     return { branch, existing: await this.branchCommit(branch) }
   }
 
+  async publishMediaFile(path, contents, bot, defaultBranch) {
+    const branch = "afk/media"
+    if (branch === defaultBranch || !/^\d{8}T\d{6}Z\/[a-z0-9-]+\.(png|jpe?g|webp|mp4|webm)$/.test(path)) {
+      throw new Error("Invalid AFK media destination")
+    }
+    const previous = await this.branchCommit(branch)
+    const media = await this.api(`${this.path}/git/blobs`, {
+      method: "POST", data: { content: contents.toString("base64"), encoding: "base64" },
+    })
+    const tree = await this.api(`${this.path}/git/trees`, {
+      method: "POST", data: {
+        ...(previous ? { base_tree: previous.commit.tree.sha } : {}),
+        tree: [{ path, mode: "100644", type: "blob", sha: media.sha }],
+      },
+    })
+    const identity = { name: bot.login, email: `${bot.id}+${bot.login}@users.noreply.github.com` }
+    const commit = await this.api(`${this.path}/git/commits`, {
+      method: "POST", data: {
+        message: "Add AFK review media", tree: tree.sha, parents: previous ? [previous.sha] : [],
+        author: identity, committer: identity,
+      },
+    })
+    await this.api(previous ? `${this.path}/git/refs/heads/${branch}` : `${this.path}/git/refs`, {
+      method: previous ? "PATCH" : "POST",
+      data: previous ? { sha: commit.sha, force: false } : { ref: `refs/heads/${branch}`, sha: commit.sha },
+    })
+    return `[${path.split("/").at(-1)}](https://github.com/${this.repo}/blob/${commit.sha}/${path})`
+  }
+
   async pushBranch(cwd, commit, branch, expectedDefault) {
     if (this.dryRun) throw new Error("GitHub writes are disabled in dry run")
     const { default_branch: currentDefault } = await this.repoInfo()
@@ -285,7 +315,7 @@ export class GitHub {
     const ref = `refs/heads/${branch}`
     // An empty lease requires the branch to be absent on GitHub.
     try {
-      authenticatedGit(this, cwd, [
+      await authenticatedGit(this, cwd, [
         "push", "--no-verify", `--force-with-lease=${ref}:`,
         `https://github.com/${this.repo}.git`, `${commit}:${ref}`,
       ])
@@ -327,12 +357,13 @@ export function search_duplicates(idea, items) {
   })
 }
 
-function authenticatedGit(client, cwd, args) {
+async function authenticatedGit(client, cwd, args) {
+  const token = await client.getToken()
   const env = {
     ...gitEnvironment(),
     GIT_CONFIG_COUNT: "2",
     GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
-    GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${client.token}`).toString("base64")}`,
+    GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
     GIT_CONFIG_KEY_1: "http.followRedirects",
     GIT_CONFIG_VALUE_1: "false",
   }

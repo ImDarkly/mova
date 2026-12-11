@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # AFK
 
-Run `node scripts/afk/run.mjs [all|ideate|spec|build] [--dry-run]` from the repository root. The nightly workflow runs all three stages in order under `afk-bot`. Use the default-branch snapshot for scans, prototypes, and approved implementations. See the [setup guide](../../../docs/afk.md).
+Run `node scripts/afk/run.mjs [all|ideate|spec|build] [--dry-run]` from the repository root. The nightly workflow runs all three stages in order under the GitHub App's bot identity. Use the default-branch snapshot for scans, prototypes, and approved implementations. See the [setup guide](../../../docs/afk.md).
 
 ## 1. Ideate
 

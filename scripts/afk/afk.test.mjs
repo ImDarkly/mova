@@ -1,9 +1,14 @@
+import { pathToFileURL } from "node:url"
+import { dockerUserArgs, hostEnvironment } from "./host.mjs"
+import { localModelConfig } from "./local-model.mjs"
+import { generateKeyPairSync, verify } from "node:crypto"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { connectGitHub } from "./auth.mjs"
 import { GitHub, hasLabel, search_duplicates } from "./github.mjs"
 import { approvedIdea, branchName, Pipeline, readyToBuild } from "./pipeline.mjs"
 import { Worker } from "./worker.mjs"
@@ -381,9 +386,9 @@ test("the repo CLI plans discussions, issues and PRs and redacts its run log", t
   cpSync(import.meta.dirname, join(dir, "scripts/afk"), { recursive: true })
   execFileSync("git", ["init", "--quiet"], { cwd: dir })
   execFileSync("git", ["remote", "add", "origin", `https://github.com/${repo}.git`], { cwd: dir })
-  const stdout = execFileSync(process.execPath, ["--import", setup, "scripts/afk/run.mjs", "all", "--dry-run"], {
+  const stdout = execFileSync(process.execPath, ["--import", pathToFileURL(setup).href, "scripts/afk/run.mjs", "all", "--dry-run"], {
     cwd: dir,
-    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_SCAN_REPORT: report,
+    env: { ...process.env, AFK_BOT_TOKEN: "test-secret", AFK_APP_ID: "", AFK_APP_PRIVATE_KEY: "", AFK_CODEX_HOME: "", AFK_SCAN_REPORT: report,
       AFK_OUTPUT_DIR: dir, AFK_SPEC_GATE: "false", AFK_MAX_IDEAS: "3", AFK_MAX_PRS: "2" },
     encoding: "utf8",
   })
@@ -486,4 +491,132 @@ test("prototype source is discarded and only the validated screenshot reaches th
   assert.deepEqual(readFileSync(join(artifacts, "idea-example.png")), screenshot)
   assert.equal(readFileSync(join(dir, "app.js"), "utf8"), "export const message = 'original'\n")
   for (const work of workingCopies) assert.throws(() => readFileSync(join(work, "app.js")), { code: "ENOENT" })
+})
+
+test("GitHub App tokens are scoped, refreshed, and used without a machine account", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
+  let now = Date.parse("2026-12-10T00:00:00Z")
+  const secrets = []
+  const login = "mova-afk[bot]"
+  const { client, bot } = await connectGitHub(repo, {
+    env: { AFK_APP_ID: "123", AFK_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs1", format: "pem" }) },
+    now: () => now,
+    dryRun: true,
+    onSecret: secret => secrets.push(secret),
+    request: async (target, options) => {
+      const path = new URL(target).pathname
+      const token = options.headers.authorization.slice("Bearer ".length)
+      if (path === "/app" || path.endsWith("/installation") || path.endsWith("/access_tokens")) {
+        const [header, payload, signature] = token.split(".")
+        assert.ok(verify("RSA-SHA256", Buffer.from(`${header}.${payload}`), publicKey, Buffer.from(signature, "base64url")))
+        assert.equal(JSON.parse(Buffer.from(payload, "base64url")).iss, "123")
+        if (path === "/app") return json({ id: 123, slug: "mova-afk" })
+        if (path.endsWith("/installation")) return json({ id: 42, app_id: 123 })
+        assert.equal(path, "/app/installations/42/access_tokens")
+        assert.deepEqual(JSON.parse(options.body), {
+          repositories: ["mova"],
+          permissions: { contents: "write", discussions: "write", issues: "write", pull_requests: "write", metadata: "read" },
+        })
+        return json({ token: `installation-${secrets.length + 1}`, expires_at: new Date(now + 3_600_000).toISOString() })
+      }
+      assert.equal(token, secrets.at(-1))
+      if (path === `/users/${encodeURIComponent(login)}`) return json({ login, id: 456, type: "Bot" })
+      assert.equal(path, "/repos/ImDarkly/mova")
+      return json({ default_branch: "main" })
+    },
+  })
+  assert.equal(bot.login, login)
+  assert.deepEqual(secrets, ["installation-1"])
+  await client.repoInfo()
+  assert.deepEqual(secrets, ["installation-1"])
+  now += 3_550_000
+  await Promise.all([client.repoInfo(), client.repoInfo()])
+  assert.deepEqual(secrets, ["installation-1", "installation-2"])
+  await assert.rejects(client.create_issue("a spec", "body"), /writes are disabled/)
+})
+
+test("local media uses a separate branch and produces an immutable review link", async () => {
+  const calls = []
+  const client = api((url, opts, data) => {
+    calls.push({ path: url.pathname, method: opts.method, data })
+    if (url.pathname.includes("/commits/")) return json({}, 404)
+    if (url.pathname.endsWith("/blobs")) return json({ sha: "blob" })
+    if (url.pathname.endsWith("/trees")) return json({ sha: "tree" })
+    if (url.pathname.endsWith("/commits")) return json({ sha: "media-commit" })
+    return json({})
+  })
+  const bot = { id: 12, login: "mova-afk[bot]" }
+  const link = await client.publishMediaFile("20261210T000000Z/idea-room.png", Buffer.from("image"), bot, "main")
+  assert.equal(link, "[idea-room.png](https://github.com/ImDarkly/mova/blob/media-commit/20261210T000000Z/idea-room.png)")
+  assert.equal(calls[3].data.parents.length, 0)
+  assert.equal(calls[3].data.author.name, bot.login)
+  assert.deepEqual(calls.at(-1).data, { ref: "refs/heads/afk/media", sha: "media-commit" })
+  await assert.rejects(client.publishMediaFile("20261210T000000Z/idea-room.png", Buffer.from("image"), bot, "afk/media"),
+    /Invalid AFK media destination/)
+})
+
+test("the local model uses ChatGPT sign-in with a sandbox and excludes GitHub credentials", { skip: process.platform === "win32" }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), "afk-local-model-test-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const shim = join(dir, "codex")
+  writeFileSync(shim, `#!/bin/sh
+set -eu
+[ -z "${"$"}{AFK_APP_PRIVATE_KEY:-}" ]
+[ -z "${"$"}{CODEX_API_KEY:-}" ]
+[ "$CODEX_HOME" != "$HOME" ]
+for argument in "$@"; do
+  case "$argument" in
+    --dangerously-bypass-approvals-and-sandbox) exit 1 ;;
+  esac
+done
+printf '%s\n' "$@"
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--output-last-message" ]; then
+    printf '{"ok":true}' > "$2"
+    exit 0
+  fi
+  shift
+done
+exit 1
+`, { mode: 0o700 })
+  const workerUrl = new URL("./worker.mjs", import.meta.url)
+  const data = execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import { Worker } from ${JSON.stringify(workerUrl.href)}
+    const worker = new Worker(".", null, null, null)
+    console.log(JSON.stringify(worker.model(${JSON.stringify(dir)}, ${JSON.stringify(dir)}, "Work in /repo", {})))
+  `], {
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, AFK_CODEX_HOME: join(dir, "session"),
+      AFK_APP_PRIVATE_KEY: "test-private-key", CODEX_API_KEY: "test-api-key" },
+    encoding: "utf8",
+  })
+  assert.deepEqual(JSON.parse(data), { ok: true })
+})
+
+test("Windows worker has an isolated Codex profile and requires no POSIX user IDs", () => {
+  const home = "C:\\Users\\AFK User"
+  const local = `${home}\\AppData\\Local`
+  const work = `${local}\\Temp\\mova-afk\\repo`
+  const output = `${local}\\Temp\\mova-afk\\output`
+  const profile = `${local}\\mova-afk\\codex`
+  const variables = {
+    Path: "C:\\Tools;C:\\Windows\\System32",
+    SystemRoot: "C:\\Windows", UserProfile: home, LOCALAPPDATA: local,
+    AFK_CODEX_BIN: "C:\\Tools\\codex.exe", AFK_CODEX_HOME: profile,
+    AFK_APP_PRIVATE_KEY: "github-key", CODEX_API_KEY: "openai-key",
+  }
+  const config = localModelConfig(work, output, { platform: "win32", source: variables, home })
+  assert.equal(config.program, "C:\\Tools\\codex.exe")
+  assert.equal(config.env.Path, variables.Path)
+  assert.equal(config.env.SystemRoot, "C:\\Windows")
+  assert.equal(config.env.TEMP, `${local}\\Temp\\mova-afk`)
+  assert.equal(config.env.CODEX_HOME, profile)
+  assert.equal(config.env.PLAYWRIGHT_BROWSERS_PATH, `${local}\\ms-playwright`)
+  assert.equal(config.env.AFK_APP_PRIVATE_KEY, undefined)
+  assert.equal(config.env.CODEX_API_KEY, undefined)
+  assert.ok(config.config.includes('windows.sandbox="elevated"'))
+  assert.ok(config.config.some(arg => arg.includes(`${JSON.stringify(profile)} = "deny"`)))
+  assert.deepEqual(dockerUserArgs("win32", {}), [])
+  assert.deepEqual(hostEnvironment("win32", variables), {
+    Path: variables.Path, SystemRoot: "C:\\Windows", UserProfile: home, LOCALAPPDATA: local,
+  })
 })
