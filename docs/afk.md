@@ -55,9 +55,11 @@ Run `npm run verify` (lint, typecheck, unit tests, `test:afk` and build) and, fo
 ## Set up or restore the task
 
 1. Connect the Mova cloud environment and GitHub profile to ChatGPT. Confirm access to the repository, Issues, branch contents and PRs. Use the existing six labels above. The native task needs no user-supplied environment variables or local process.
-2. Before disabling the legacy runner, review open `afk-idea` Discussions, especially those with `afk-approved` awaiting a spec. Let the legacy runner finish those specs or migrate each pending proposal to an issue. Reuse an existing issue when available. Otherwise, follow the [issue template](#issue-template). Link both ways, preserve feedback and any pauses, and have a human confirm approval on the issue. Remove `afk-idea` from the migrated Discussion to prevent duplicate processing.
-3. Keep a single active schedule. Set the repository Actions variable `AFK_LOCAL_RUNNER=true` to skip the legacy scheduled job and leave local runners stopped. Keep default branch protection active with a required PR, one independent approval, the up-to-date `verify` check and no bypass.
-4. Edit the existing **Run Mova AFK** task. If restoring a missing task, schedule it daily at midnight in `Europe/Lisbon` with the Mova environment and the following instructions.
+2. Pause the **Run Mova AFK** task if active. Set the repository Actions variable `AFK_LOCAL_RUNNER=true` to skip scheduled legacy jobs. Stop local schedulers separately. Wait for all queued and active runs to finish before migrating any Discussion. Keep all schedules paused throughout migration.
+3. Review open `afk-idea` Discussions, especially those with `afk-approved` awaiting a spec. If you use a one-off legacy run to finish pending specs, wait for it to finish and recheck the queue before creating any issues.
+4. Migrate each remaining proposal to an issue. Reuse an existing issue when available. Otherwise, follow the [issue template](#issue-template). Link both ways, preserve feedback and any pauses, and have a human confirm approval on the issue. Remove `afk-idea` from the migrated Discussion to prevent duplicate processing.
+5. Keep default branch protection active with a required PR, one independent approval, the up-to-date `verify` check and no bypass.
+6. After migration, enable only the **Run Mova AFK** task. Leave the legacy schedules disabled. If restoring a missing task, schedule it daily at midnight in `Europe/Lisbon` with the Mova environment and the following instructions.
 
 > Run the repository AFK skill on ImDarkly/mova using the managed ImDarkly connection and native Codex session. Follow docs/afk.md, the scan reference and both approval gates. Publish up to three proposals and two implementation PRs. Never approve, merge or push to the default branch. Return the run log and any blocked drafts here.
 
