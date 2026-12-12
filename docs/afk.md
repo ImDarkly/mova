@@ -36,7 +36,7 @@ Open the [idea queue](https://github.com/ImDarkly/mova/issues?q=is%3Aissue+is%3A
 | Action | What happens on the next run |
 | --- | --- |
 | Add `afk-approved` to an open `afk-idea` | AFK appends the spec and replaces both labels with `afk-spec`. |
-| Add `afk-needs-info` and comment with a question | AFK reads the entire thread, answers once and clears the label if resolved. Promotion waits until a later run. |
+| Add `afk-needs-info` and comment with a question | AFK reads the entire thread, answers once and clears the label only if the question is resolved and was the sole reason for the pause. Only a human can lift a failed-build pause. Promotion waits until a later run. |
 | Add `afk-rejected` or close the issue | Work stops, even if an approval label is present. |
 | Add `afk-build` after reviewing the [spec](https://github.com/ImDarkly/mova/issues?q=is%3Aissue+is%3Aopen+label%3Aafk-spec) | AFK checks for existing PRs, implements the criteria and opens a PR if checks pass. |
 | Remove `afk-build` | Pause implementation. |
@@ -50,13 +50,14 @@ For every `afk-build` and every revision after `afk-needs-info`, read the entire
 
 Use an isolated `afk/<number>-<slug>` branch from the current default branch. Resume its existing PR for revisions. Before opening or updating a PR, reread the thread and recheck labels and linked work. If requirements changed, reconcile them and verify again.
 
-Run `npm run verify` (lint, typecheck, unit tests, `test:afk` and build) and, for UI changes, `npm run test:ui` (Playwright). Never weaken or skip tests. Attach actual passing command output for the proposed commit to the PR body at creation, plus fresh screenshots or clips showing changed UI behavior. A checklist or prototype alone is insufficient. If checks fail or proof is missing, withhold the PR, explain the blocker on the issue and apply `afk-needs-info`. Include `Closes #<issue>` with the actual number. Leave approval and merging to humans. Never enable auto-merge.
+Run `npm run verify` (lint, typecheck, unit tests, `test:afk` and build) and, for UI changes, `npm run test:ui` (Playwright). Never weaken or skip tests. Attach actual passing command output for the proposed commit to the PR body at creation. Only UI changes also require fresh screenshots or clips showing the changed behavior. A checklist or prototype alone is insufficient. If checks fail or required proof is missing, withhold the PR, explain the blocker on the issue and apply `afk-needs-info`. Include `Closes #<issue>` with the actual number. Leave approval and merging to humans. Never enable auto-merge.
 
 ## Set up or restore the task
 
 1. Connect the Mova cloud environment and GitHub profile to ChatGPT. Confirm access to the repository, Issues, branch contents and PRs. Use the existing six labels above. The native task needs no user-supplied environment variables or local process.
-2. Keep a single active schedule. Set the repository Actions variable `AFK_LOCAL_RUNNER=true` to skip the legacy scheduled job and leave local runners stopped. Keep default branch protection active with a required PR, one independent approval, the up-to-date `verify` check and no bypass.
-3. Edit the existing **Run Mova AFK** task. If restoring a missing task, schedule it daily at midnight in `Europe/Lisbon` with the Mova environment and the following instructions.
+2. Before disabling the legacy runner, review open `afk-idea` Discussions, especially those with `afk-approved` awaiting a spec. Let the legacy runner finish those specs or migrate each pending proposal to an issue. Reuse an existing issue when available. Otherwise, follow the [issue template](#issue-template). Link both ways, preserve feedback and any pauses, and have a human confirm approval on the issue. Remove `afk-idea` from the migrated Discussion to prevent duplicate processing.
+3. Keep a single active schedule. Set the repository Actions variable `AFK_LOCAL_RUNNER=true` to skip the legacy scheduled job and leave local runners stopped. Keep default branch protection active with a required PR, one independent approval, the up-to-date `verify` check and no bypass.
+4. Edit the existing **Run Mova AFK** task. If restoring a missing task, schedule it daily at midnight in `Europe/Lisbon` with the Mova environment and the following instructions.
 
 > Run the repository AFK skill on ImDarkly/mova using the managed ImDarkly connection and native Codex session. Follow docs/afk.md, the scan reference and both approval gates. Publish up to three proposals and two implementation PRs. Never approve, merge or push to the default branch. Return the run log and any blocked drafts here.
 
