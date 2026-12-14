@@ -197,6 +197,80 @@ test("leave confirmation survives an opponent finishing a turn", async (t) => {
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
 
+async function inviteBrowser(t) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  })
+  t.after(() => context.close())
+  const connections = []
+  await context.routeWebSocket("**/parties/**", (ws) => {
+    connections.push(ws)
+    const name = new URL(ws.url()).searchParams.get("name")
+    ws.send(
+      JSON.stringify({ type: "ROOM_STATE", players: [{ ...players[0], name }] })
+    )
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  return { page, connections }
+}
+
+test("an invite waits for a name before connecting and remembers it on refresh", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  const url = origin + "/room/ABC346"
+  await page.goto(url)
+  const input = page.getByLabel("Your name")
+  await page.getByRole("heading", { name: "Join room ABC346" }).waitFor()
+  assert.equal(await input.getAttribute("maxlength"), "20")
+  await input.fill("   ")
+  assert.ok(await page.getByRole("button", { name: "Join room" }).isDisabled())
+  await input.press("Enter")
+  assert.equal(connections.length, 0)
+  await input.fill(" Mia ")
+  await input.press("Enter")
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(page.url(), url)
+  assert.equal(connections.length, 1)
+  const first = new URL(connections[0].url())
+  assert.match(first.pathname, /\/ABC346$/)
+  assert.equal(first.searchParams.get("name"), "Mia")
+  const id = await page.evaluate(() => localStorage.getItem("clientId"))
+  assert.ok(id)
+  await page.reload()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(await input.count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem("clientId")), id)
+})
+
+test("a blank saved name prompts and a full room still returns to Home", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => localStorage.setItem("playerName", "   "))
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  assert.equal(connections.length, 0)
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  connections[0].send(JSON.stringify({ type: "ROOM_FULL" }))
+  await page.getByRole("button", { name: "Create a room" }).waitFor()
+  assert.equal(page.url(), origin + "/")
+})
+
+test("a guest can join with storage blocked", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage disabled", "SecurityError")
+      },
+    })
+  })
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(new URL(connections[0].url()).searchParams.get("name"), "Mia")
+})
+
 test("short-screen Home keeps the join controls reachable by scrolling", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 667, height: 375 },

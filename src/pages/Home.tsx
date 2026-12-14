@@ -1,3 +1,4 @@
+import PlayerNameInput from "@/components/room/PlayerNameInput"
 import CreateRoomButton from "@/components/room/CreateRoomButton"
 import JoinRoomInput from "@/components/room/JoinRoomInput"
 import TitleTiles from "@/components/TitleTiles"
@@ -16,24 +17,13 @@ export default function Home() {
           <p className="page-copy">{t("tagline")}</p>
         </header>
         <section className="piece-card">
-          <div>
-            <label htmlFor="player-name">{t("nameInput")}</label>
-            <input
-              id="player-name"
-              autoComplete="nickname"
-              placeholder={t("namePlaceholder")}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                if (e.target.value.trim()) setPlayerName(e.target.value.trim())
-              }}
-              maxLength={20}
-              aria-describedby="name-helper"
-            />
-            <p id="name-helper" className="card-helper">
-              {t("nameHelper")}
-            </p>
-          </div>
+          <PlayerNameInput
+            name={name}
+            onChange={(value) => {
+              setName(value)
+              if (value.trim()) setPlayerName(value)
+            }}
+          />
           <CreateRoomButton disabled={!name.trim()} />
           <div className="card-divider">{t("orJoin")}</div>
           <JoinRoomInput disabled={!name.trim()} />
