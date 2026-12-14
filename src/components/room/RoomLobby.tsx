@@ -6,7 +6,8 @@ import { useCopyRoomLink } from "@/hooks/room/useCopyRoomLink"
 import { getClientId } from "@/lib/clientId"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { UserPlus, Copy } from "lucide-react"
+import { MAX_PLAYERS } from "@/lib/room"
+import { UserPlus, Users, Copy } from "lucide-react"
 export default function RoomLobby({
   players,
   send,
@@ -45,18 +46,37 @@ export default function RoomLobby({
           </p>
         </div>
         <PlayerList players={players} />
-        <div className="invite-row">
-          <UserPlus size={20} />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{t("labels.invite")}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {window.location.origin}/room/{roomId}
-            </p>
-          </div>
-          <Button variant="ghost" onClick={() => copy(roomId)}>
-            <Copy size={18} />
-            {t("actions.copyRoomLink")}
-          </Button>
+        <div className="invite-row" aria-live="polite" aria-atomic="true">
+          {players.length >= MAX_PLAYERS ? (
+            <>
+              <Users size={20} aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">
+                  {t("labels.full", {
+                    occupied: players.length,
+                    total: MAX_PLAYERS,
+                  })}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("labels.inviteLater")}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <UserPlus size={20} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{t("labels.invite")}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {window.location.origin}/room/{roomId}
+                </p>
+              </div>
+              <Button variant="ghost" onClick={() => copy(roomId)}>
+                <Copy size={18} />
+                {t("actions.copyRoomLink")}
+              </Button>
+            </>
+          )}
         </div>
         <ReadyButton ready={ready} toggle={toggle} />
       </div>
