@@ -143,6 +143,7 @@ function GameTurn({
       })
     }
   }
+  const selectedTile = selected === null ? null : rack[selected]
   const turnName = players.find((p) => p.id === currentTurn)?.name ?? ""
   return (
     <DndContext
@@ -186,6 +187,10 @@ function GameTurn({
               <p className="game-status" aria-live="polite" aria-atomic="true">
                 {submitting ? (
                   t("status.checking")
+                ) : isMyTurn && selectedTile ? (
+                  <strong key={selected}>
+                    {t("status.selected", { letter: selectedTile.letter })}
+                  </strong>
                 ) : isMyTurn ? (
                   <>
                     <strong>{t("status.yourTurn")}</strong>{" "}

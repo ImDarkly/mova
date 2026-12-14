@@ -78,6 +78,7 @@
   },
   "status": {
     "yourTurn": "Your turn.",
+    "selected": "Your turn · {{letter}} selected",
     "tap": "Tap a tile, then a square.",
     "tapOrDrag": "Tap a tile, then a square, or drag it.",
     "ready": "Press Play word when ready.",
