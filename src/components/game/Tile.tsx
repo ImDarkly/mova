@@ -8,6 +8,7 @@ interface TileProps {
   disabled?: boolean
   hidePoints?: boolean
   isPending?: boolean
+  bonus?: string
   selected?: boolean
   lifted?: boolean
   onClick?: () => void
@@ -18,6 +19,7 @@ export default function Tile({
   disabled,
   hidePoints,
   isPending,
+  bonus,
   selected,
   lifted,
   onClick,
@@ -30,6 +32,11 @@ export default function Tile({
   })
   const face = (
     <>
+      {isPending && bonus && (
+        <span className="draft-bonus" aria-hidden="true">
+          {bonus}
+        </span>
+      )}
       <span className="tile-letter">{tile.letter}</span>{" "}
       {!hidePoints && <span className="tile-points">{tile.points}</span>}
     </>

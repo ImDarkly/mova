@@ -565,6 +565,19 @@ button:disabled {
     box-shadow 150ms ease-out;
   touch-action: none;
 }
+.draft-bonus {
+  position: absolute;
+  top: -18%;
+  right: -4%;
+  padding: 0.08em 0.3em;
+  border: 1px solid #ffc074;
+  border-radius: 999px;
+  background: #3a1f28;
+  color: #fbeee2;
+  font-size: clamp(6px, 29cqw, 11px);
+  line-height: 1;
+  pointer-events: none;
+}
 .game-tile .tile-letter {
   font-size: 58cqw;
   line-height: 1;

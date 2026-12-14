@@ -56,6 +56,11 @@ export default function BoardCell({
             tile={boardTile}
             rackIndex={rackIndex}
             isPending={rackIndex !== undefined}
+            bonus={
+              type !== "normal" && type !== "center"
+                ? t(`cellLabels.${type}`)
+                : undefined
+            }
             disabled={disabled}
             onClick={() => rackIndex !== undefined && onReturn(rackIndex)}
           />

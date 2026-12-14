@@ -277,3 +277,40 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   await page.getByRole("button", { name: "Stay", exact: true }).click()
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
+
+test("draft bonuses follow the board and disappear on return or confirmation", async (t) => {
+  const { page, emit } = await openGame(t)
+  const badges = page.locator(".draft-bonus")
+  const put = async (letter, row, col) => {
+    await page
+      .getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+      .click()
+    await page.locator(`[data-row="${row}"][data-col="${col}"]`).click()
+  }
+  await put("S", 7, 7)
+  await put("O", 7, 8)
+  assert.equal(await badges.count(), 0)
+  await put("A", 7, 11)
+  await put("B", 1, 5)
+  await put("C", 1, 1)
+  await put("D", 0, 14)
+  assert.deepEqual(await badges.allTextContents(), ["TW", "DW", "TL", "DL"])
+  await page
+    .getByRole("button", { name: "Return tile A, 1 point to rack" })
+    .press("Enter")
+  assert.equal(await badges.count(), 3)
+  await put("A", 7, 9)
+  assert.equal(await badges.count(), 3)
+  await page.getByRole("button", { name: "Return tiles to rack" }).click()
+  assert.equal(await badges.count(), 0)
+  await put("E", 7, 11)
+  assert.equal(await badges.innerText(), "DL")
+  await emit({ type: "BOARD_STATE", board: { "7,11": tiles[6] } })
+  await emit({ type: "RACK_STATE", tiles: tiles.slice(0, 6) })
+  await page.locator(".board-square .pending").waitFor({ state: "detached" })
+  assert.equal(await badges.count(), 0)
+  assert.equal(
+    await page.locator(".board-square .tile-letter").innerText(),
+    "E"
+  )
+})
