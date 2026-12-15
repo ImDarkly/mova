@@ -7,9 +7,8 @@ import usePartySocket from "partysocket/react"
 import { getClientId } from "@/lib/clientId"
 import type { ServerMessage } from "@/types/messages"
 import { WebSocket } from "partysocket"
-import { getPlayerName } from "@/lib/playerName"
 
-export function useRoomSession(roomId: string) {
+export function useRoomSession(roomId: string, name: string) {
   const { t } = useTranslation("room")
   const navigate = useNavigate()
   const [players, setPlayers] = useState<Player[]>([])
@@ -20,9 +19,7 @@ export function useRoomSession(roomId: string) {
       import.meta.env.VITE_PARTYKIT_HOST ?? `${window.location.hostname}:1999`,
     room: roomId,
     id: getClientId(),
-    query: {
-      name: getPlayerName() ?? "",
-    },
+    query: { name },
     onMessage(event) {
       try {
         const msg = JSON.parse(event.data) as ServerMessage
