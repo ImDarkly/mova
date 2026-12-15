@@ -137,6 +137,7 @@ function GameTurn({
     setSkipOpen(false)
     if (!disabled && skipTurn()) clear()
   }
+  const selectedTile = selected === null ? null : rack[selected]
   const turnName = players.find((p) => p.id === currentTurn)?.name ?? ""
   return (
     <DndContext
@@ -184,6 +185,10 @@ function GameTurn({
                   t("skip.pending")
                 ) : submitting ? (
                   t("status.checking")
+                ) : isMyTurn && selectedTile ? (
+                  <strong key={selected}>
+                    {t("status.selected", { letter: selectedTile.letter })}
+                  </strong>
                 ) : isMyTurn ? (
                   <>
                     <strong>{t("status.yourTurn")}</strong>{" "}
