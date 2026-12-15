@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { BOARD_SIZE } from "@/lib/board"
+import { BOARD_SIZE, boardEntryIndex } from "@/lib/board"
 import type { TileAssignments, TileType } from "@/types/game"
 import BoardCell from "./BoardCell"
 
@@ -37,9 +37,8 @@ export default function Board({
   )
   const empty = (index: number) =>
     !boardTiles[`${Math.floor(index / BOARD_SIZE)},${index % BOARD_SIZE}`]
-  const focusIndex = empty(activeIndex)
-    ? activeIndex
-    : Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => i).find(empty)
+  const focusIndex =
+    selecting && !disabled ? boardEntryIndex(activeIndex, empty) : undefined
 
   return (
     <div
@@ -103,7 +102,7 @@ export default function Board({
             <BoardCell
               key={i}
               disabled={disabled}
-              tabStop={selecting && i === focusIndex}
+              tabStop={i === focusIndex}
               onPlace={onPlace}
               onReturn={onReturn}
               row={row}
