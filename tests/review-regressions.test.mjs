@@ -312,6 +312,74 @@ test("rack selection takes priority over play hints until cleared or replaced", 
   assert.match(await status.innerText(), /Tap a tile/)
 })
 
+test("forgetting a name is explicit, reversible and keeps the client ID", async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  t.after(() => page.close())
+  await page.goto(origin)
+  const field = page.getByLabel("Your name")
+  const forget = page.getByRole("button", { name: "Forget name" })
+  const undo = page.getByRole("button", { name: "Undo" })
+  await field.waitFor()
+  assert.equal(await forget.count(), 0)
+  await page.evaluate(() => localStorage.setItem("clientId", "same"))
+  await field.fill(" Mia ")
+  await field.fill("  ")
+  assert.ok(await page.getByText("Create a room").isDisabled())
+  await page.reload()
+  assert.equal(await field.inputValue(), "Mia")
+  await forget.press("Enter")
+  assert.equal(await field.inputValue(), "")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    null
+  )
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("clientId")),
+    "same"
+  )
+  await undo.press("Space")
+  assert.equal(await field.inputValue(), "Mia")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    "Mia"
+  )
+  await forget.click()
+  await field.fill("Sam")
+  assert.equal(await undo.count(), 0)
+  await page.reload()
+  assert.equal(await field.inputValue(), "Sam")
+  await page.evaluate(() => {
+    Storage.prototype.removeItem = () => {
+      throw new Error("denied")
+    }
+  })
+  await forget.click()
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.equal(await field.inputValue(), "Sam")
+  await page.reload()
+  await forget.click()
+  await page.reload()
+  assert.equal(await field.inputValue(), "")
+  assert.equal(await undo.count(), 0)
+})
+
+test("blocked storage keeps name editing available without claiming success", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("denied")
+      },
+    })
+  })
+  await page.goto(origin)
+  await page.getByLabel("Your name").fill("Mia")
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.ok(await page.getByText("Create a room").isEnabled())
+  assert.equal(await page.getByText("Forget name").count(), 0)
+})
+
 test("lobby replaces invitations while every seat is occupied", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
