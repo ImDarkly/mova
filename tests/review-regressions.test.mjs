@@ -55,8 +55,10 @@ async function openGame(
     localStorage.setItem("playerName", "Emily")
   }, myId)
   let socket
+  const sent = []
   await context.routeWebSocket("**/parties/**", (ws) => {
     socket = ws
+    ws.onMessage((data) => sent.push(JSON.parse(data)))
     for (const message of [
       { type: "ROOM_STATE", players },
       { type: "RACK_STATE", tiles },
@@ -97,8 +99,94 @@ async function openGame(
       })
       .click()
   }
-  return { page, emit, place }
+  return { page, emit, place, sent }
 }
+
+async function confirmSkip(page) {
+  await page.getByRole("alertdialog").waitFor({ state: "detached" })
+  const more = page.getByRole("button", { name: "More" })
+  if (await more.isVisible()) {
+    await more.click()
+    await page.getByRole("menuitem", { name: "Skip turn" }).click()
+  } else {
+    await page.getByRole("button", { name: "Skip turn" }).click()
+  }
+  await page
+    .getByRole("alertdialog")
+    .getByText("Skip turn", { exact: true })
+    .click()
+}
+
+test("a pass locks moves through unrelated snapshots until a fresh turn", async (t) => {
+  const { page, emit, place, sent } = await openGame(t)
+  await place()
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  assert.equal(await page.locator(".pending").count(), 0)
+  await emit({ type: "BOARD_STATE", board: {} })
+  await emit({ type: "RACK_STATE", tiles })
+  const tile = page.getByRole("button", { name: "Tile S, 1 point" })
+  assert.ok(await tile.isDisabled())
+  assert.ok(await page.locator(".skip-button").isDisabled())
+  await page.getByRole("button", { name: "More" }).click()
+  const skip = page.getByRole("menuitem", { name: "Skip turn" })
+  await skip.waitFor()
+  assert.ok(await skip.isDisabled())
+  await page.keyboard.press("Escape")
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores: {} })
+  assert.ok(await tile.isEnabled())
+  await confirmSkip(page)
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores: {} })
+  assert.ok(await tile.isDisabled())
+  assert.match(await page.innerText(".game-status"), /James is playing/)
+})
+
+test("a lost skip reply offers recovery without resending", async (t) => {
+  const { page, emit, sent } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await page.clock.install()
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  await page.clock.fastForward(10_001)
+  const reload = page.getByRole("button", { name: "Reload game" })
+  await reload.waitFor()
+  assert.ok(await page.locator(".skip-button").isDisabled())
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores: {} })
+  assert.equal(await reload.count(), 0)
+  assert.ok(await page.locator(".skip-button").isEnabled())
+})
+
+test("cancelling or failing a pass keeps the draft available for retry", async (t) => {
+  const { page, place, sent } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await place()
+  await page.locator(".skip-button").click()
+  await page.getByRole("button", { name: "Keep playing" }).click()
+  assert.equal(await page.locator(".pending").count(), 2)
+  await page.evaluate(() => {
+    const original = WebSocket.prototype.send
+    WebSocket.prototype.send = function (message) {
+      if (JSON.parse(message).type === "SKIP_TURN") {
+        WebSocket.prototype.send = original
+        throw new Error("Simulated send failure")
+      }
+      return original.call(this, message)
+    }
+  })
+  await confirmSkip(page)
+  await page.getByText("Failed to skip turn").waitFor({ timeout: 5000 })
+  assert.equal(await page.locator(".pending").count(), 2)
+  assert.ok(await page.locator(".skip-button").isEnabled())
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+})
 
 test("accepted word clears submission and old placements when the same player plays again", async (t) => {
   const { page, emit, place } = await openGame(t)
