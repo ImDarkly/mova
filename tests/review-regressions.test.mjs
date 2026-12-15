@@ -271,6 +271,29 @@ test("a guest can join with storage blocked", async (t) => {
   assert.equal(new URL(connections[0].url()).searchParams.get("name"), "Mia")
 })
 
+test("forgetting a visit-only name clears it for the next invite", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "playerName") throw new Error("denied")
+      return setItem.call(this, key, value)
+    }
+  })
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  connections[0].send(JSON.stringify({ type: "ROOM_FULL" }))
+  const field = page.getByLabel("Your name")
+  await field.waitFor()
+  assert.equal(await field.inputValue(), "Mia")
+  await page.getByRole("button", { name: "Forget name" }).click()
+  await page.goBack()
+  await page.getByRole("heading", { name: "Join room ABC346" }).waitFor()
+  assert.equal(connections.length, 1)
+})
+
 test("short-screen Home keeps the join controls reachable by scrolling", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 667, height: 375 },
@@ -350,4 +373,133 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   assert.ok(await page.getByRole("alertdialog").isVisible())
   await page.getByRole("button", { name: "Stay", exact: true }).click()
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
+})
+
+test("forgetting a name is explicit, reversible and keeps the client ID", async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  t.after(() => page.close())
+  await page.goto(origin)
+  const field = page.getByLabel("Your name")
+  const forget = page.getByRole("button", { name: "Forget name" })
+  const undo = page.getByRole("button", { name: "Undo" })
+  await field.waitFor()
+  assert.equal(await forget.count(), 0)
+  await page.evaluate(() => localStorage.setItem("clientId", "same"))
+  await field.fill(" Mia ")
+  await field.fill("  ")
+  assert.ok(await page.getByText("Create a room").isDisabled())
+  await page.reload()
+  assert.equal(await field.inputValue(), "Mia")
+  await forget.press("Enter")
+  assert.equal(await field.inputValue(), "")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    null
+  )
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("clientId")),
+    "same"
+  )
+  await undo.press("Space")
+  assert.equal(await field.inputValue(), "Mia")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    "Mia"
+  )
+  await forget.click()
+  await field.fill("Sam")
+  assert.equal(await undo.count(), 0)
+  await page.reload()
+  assert.equal(await field.inputValue(), "Sam")
+  await page.evaluate(() => {
+    Storage.prototype.removeItem = () => {
+      throw new Error("denied")
+    }
+  })
+  await forget.click()
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.equal(await field.inputValue(), "Sam")
+  await page.reload()
+  await forget.click()
+  await page.reload()
+  assert.equal(await field.inputValue(), "")
+  assert.equal(await undo.count(), 0)
+})
+
+test("blocked storage keeps name editing available without claiming success", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("denied")
+      },
+    })
+  })
+  await page.goto(origin)
+  await page.getByLabel("Your name").fill("Mia")
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.ok(await page.getByText("Create a room").isEnabled())
+  assert.equal(await page.getByText("Forget name").count(), 0)
+})
+
+test("lobby replaces invitations while every seat is occupied", async (t) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  })
+  t.after(() => context.close())
+  await context.addInitScript((id) => {
+    localStorage.setItem("clientId", id)
+    localStorage.setItem("playerName", "Emily")
+  }, myId)
+  const roster = [
+    ...players,
+    ...["Mia", "Alex", "Sam"].map((name) => ({
+      ...players[1],
+      name,
+      id: name,
+    })),
+  ]
+  let socket
+  const update = (count) =>
+    socket.send(
+      JSON.stringify({ type: "ROOM_STATE", players: roster.slice(0, count) })
+    )
+  await context.routeWebSocket("**/parties/**", (ws) => {
+    socket = ws
+    update(3)
+  })
+  const page = await context.newPage()
+  const url = origin + "/room/ABC123"
+  await page.goto(url)
+  await page.getByText("Mia", { exact: true }).waitFor()
+  const copy = page.getByRole("button", { name: "Copy link", exact: true })
+  await copy.click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
+  update(4)
+  const full = page.getByText("Room full · 4 of 4")
+  await full.waitFor()
+  assert.equal(await copy.count(), 0)
+  assert.equal(
+    await page.getByText("Invite a friend", { exact: true }).count(),
+    0
+  )
+  assert.ok(await page.getByRole("button", { name: /Room ABC123/ }).isEnabled())
+  await page.getByRole("button", { name: "I'm ready" }).click()
+  const unready = page.getByRole("button", { name: "Not ready", exact: true })
+  await unready.waitFor()
+  roster[3].connected = false
+  update(4)
+  await page.getByText("Away").waitFor()
+  assert.ok(await full.isVisible())
+  update(5)
+  await page.getByText("Room full · 5 of 4").waitFor()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  update(3)
+  await copy.waitFor()
+  assert.ok(await unready.isEnabled())
+  await page.evaluate(() => navigator.clipboard.writeText(""))
+  await copy.click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
 })
