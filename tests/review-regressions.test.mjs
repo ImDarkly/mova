@@ -314,3 +314,64 @@ test("draft bonuses follow the board and disappear on return or confirmation", a
     "E"
   )
 })
+
+test("lobby replaces invitations while every seat is occupied", async (t) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  })
+  t.after(() => context.close())
+  await context.addInitScript((id) => {
+    localStorage.setItem("clientId", id)
+    localStorage.setItem("playerName", "Emily")
+  }, myId)
+  const roster = [
+    ...players,
+    ...["Mia", "Alex", "Sam"].map((name) => ({
+      ...players[1],
+      name,
+      id: name,
+    })),
+  ]
+  let socket
+  const update = (count) =>
+    socket.send(
+      JSON.stringify({ type: "ROOM_STATE", players: roster.slice(0, count) })
+    )
+  await context.routeWebSocket("**/parties/**", (ws) => {
+    socket = ws
+    update(3)
+  })
+  const page = await context.newPage()
+  const url = origin + "/room/ABC123"
+  await page.goto(url)
+  await page.getByText("Mia", { exact: true }).waitFor()
+  const copy = page.getByRole("button", { name: "Copy link", exact: true })
+  await copy.click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
+  update(4)
+  const full = page.getByText("Room full · 4 of 4")
+  await full.waitFor()
+  assert.equal(await copy.count(), 0)
+  assert.equal(
+    await page.getByText("Invite a friend", { exact: true }).count(),
+    0
+  )
+  assert.ok(await page.getByRole("button", { name: /Room ABC123/ }).isEnabled())
+  await page.getByRole("button", { name: "I'm ready" }).click()
+  const unready = page.getByRole("button", { name: "Not ready", exact: true })
+  await unready.waitFor()
+  roster[3].connected = false
+  update(4)
+  await page.getByText("Away").waitFor()
+  assert.ok(await full.isVisible())
+  update(5)
+  await page.getByText("Room full · 5 of 4").waitFor()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  update(3)
+  await copy.waitFor()
+  assert.ok(await unready.isEnabled())
+  await page.evaluate(() => navigator.clipboard.writeText(""))
+  await copy.click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
+})
