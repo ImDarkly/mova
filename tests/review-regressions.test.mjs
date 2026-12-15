@@ -277,3 +277,43 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   await page.getByRole("button", { name: "Stay", exact: true }).click()
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
+
+test("keyboard entry stays beside a draft and skips occupied neighbors", async (t) => {
+  const { page, emit } = await openGame(t)
+  const entry = page.locator('.board-cell[tabindex="0"]')
+  const tile = (letter) =>
+    page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+  assert.equal(await entry.count(), 0)
+  await tile("S").press("Enter")
+  await page.keyboard.press("Shift+Tab")
+  assert.match(
+    await page.locator(":focus").getAttribute("aria-label"),
+    /Row 8, column 8,/
+  )
+  await page.keyboard.press("Enter")
+  await tile("O").press("Enter")
+  assert.ok(await tile("O").evaluate((el) => el === document.activeElement))
+  assert.equal(await entry.count(), 1)
+  for (
+    let i = 0;
+    i < 3 && !(await entry.evaluate((el) => el === document.activeElement));
+    i++
+  ) {
+    await page.keyboard.press("Shift+Tab")
+  }
+  assert.match(
+    await page.locator(":focus").getAttribute("aria-label"),
+    /Row 8, column 9,/
+  )
+  assert.equal(await page.locator(".pending").count(), 1)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  assert.equal(await page.locator(".pending").count(), 2)
+  await emit({ type: "BOARD_STATE", board: { "8,9": tiles[2] } })
+  await page.locator(".board-square .game-tile:not(.pending)").waitFor()
+  await tile("B").press("Enter")
+  assert.match(await entry.getAttribute("aria-label"), /Row 8, column 9,/)
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores: {} })
+  await entry.waitFor({ state: "detached" })
+  assert.equal(await entry.count(), 0)
+})
