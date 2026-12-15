@@ -13,6 +13,7 @@ export default function PlayerNameInput({
       <label htmlFor="player-name">{t("nameInput")}</label>
       <input
         id="player-name"
+        required
         autoComplete="nickname"
         placeholder={t("namePlaceholder")}
         value={name}
