@@ -87,6 +87,9 @@
   },
   "skip": {
     "title": "Skip your turn?",
+    "pending": "Skipping turn…",
+    "delayed": "Still waiting for the server. Reload to check whose turn it is.",
+    "reload": "Reload game",
     "description": "Your placed tiles go back to your rack.",
     "cancel": "Keep playing"
   },

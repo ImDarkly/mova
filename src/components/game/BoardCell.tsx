@@ -58,7 +58,10 @@ export default function BoardCell({
             isPending={rackIndex !== undefined}
             bonus={
               type !== "normal" && type !== "center"
-                ? t(`cellLabels.${type}`)
+                ? {
+                    label: t(`cellLabels.${type}`),
+                    name: t(`cellNames.${type}`),
+                  }
                 : undefined
             }
             disabled={disabled}
