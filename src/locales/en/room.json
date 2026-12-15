@@ -14,6 +14,8 @@
     "roomCode": "Room code",
     "gather": "Gather at the table",
     "emptySeat": "Empty seat",
+    "full": "Room full · {{occupied}} of {{total}}",
+    "inviteLater": "You can invite a friend when a seat opens.",
     "invite": "Invite a friend",
     "startsReady": "The game starts when everyone is ready.",
     "readyCount": "{{ready}} of {{total}} ready",
