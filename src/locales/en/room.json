@@ -11,6 +11,7 @@
   "labels": {
     "you": "You",
     "room": "Room",
+    "joinInvite": "Join room {{roomId}}",
     "roomCode": "Room code",
     "gather": "Gather at the table",
     "emptySeat": "Empty seat",
