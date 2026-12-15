@@ -464,6 +464,65 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
 
+test("lobby names wrap without clipping the status or pushing controls off screen", async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  t.after(() => page.close())
+  await page.addInitScript((id) => {
+    localStorage.setItem("clientId", id)
+    localStorage.setItem("playerName", "Mia")
+  }, myId)
+  let socket
+  const roster = [
+    { ...players[0], name: "Mia" },
+    { ...players[1], name: "Alexandria Parker A" },
+    { ...players[1], id: "third", name: "Alexandria Parker B" },
+  ]
+  const send = () =>
+    socket.send(JSON.stringify({ type: "ROOM_STATE", players: roster }))
+  await page.routeWebSocket("**/parties/**", (ws) => {
+    socket = ws
+    send()
+  })
+  await page.goto(origin + "/room/ABC123")
+  await page.getByText("Alexandria Parker B").waitFor()
+  const checkFit = async () => {
+    const rows = page.locator(".seat-row:not(.seat-empty)")
+    assert.ok(
+      await rows.evaluateAll((list) =>
+        list.every((row) =>
+          [row, ...row.children].every(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight
+          )
+        )
+      )
+    )
+  }
+  await checkFit()
+  const ready = page.getByRole("button", { name: "I'm ready" })
+  const box = await ready.boundingBox()
+  assert.ok(box.y + box.height <= 720)
+  await page.setViewportSize({ width: 320, height: 520 })
+  roster.push({ ...players[1], id: "fourth" })
+  roster[0].name = "W".repeat(20)
+  for (const label of ["Not ready", "Ready", "Away"]) {
+    roster[0].ready = label === "Ready"
+    roster[0].connected = label !== "Away"
+    send()
+    await page.getByText(roster[0].name).waitFor()
+    await page
+      .locator(".seat-row")
+      .first()
+      .getByText(label, { exact: true })
+      .waitFor()
+    await checkFit()
+  }
+  await ready.scrollIntoViewIfNeeded()
+  const scrolled = await ready.boundingBox()
+  assert.ok(scrolled.y >= 0 && scrolled.y + scrolled.height <= 520)
+})
+
 test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
   const { page, emit } = await openGame(t)
   const status = page.locator(".game-status")
