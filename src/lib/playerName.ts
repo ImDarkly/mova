@@ -8,10 +8,20 @@ export function getPlayerName(): string | null {
   }
 }
 
-export function setPlayerName(name: string): void {
+export function setPlayerName(name: string): boolean {
   try {
     localStorage.setItem(KEY, name.trim())
-  } catch (e) {
-    console.error(e)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function forgetPlayerName(): boolean {
+  try {
+    localStorage.removeItem(KEY)
+    return true
+  } catch {
+    return false
   }
 }
