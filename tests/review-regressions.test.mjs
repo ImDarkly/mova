@@ -391,3 +391,86 @@ test("ties keep shared ranks and a solo win has no empty standings", async (t) =
   await page.getByText("1 point", { exact: true }).waitFor()
   assert.equal(await page.locator(".piece-card").count(), 0)
 })
+
+test("landscape phones keep all squares playable and retain drafts on rotation", async (t) => {
+  const { page, emit } = await openGame(t)
+  await emit({
+    type: "ROOM_STATE",
+    players: [
+      ...players,
+      { ...players[0], id: "third", name: "MIDNIGHTWORDCHAMPION" },
+      { ...players[1], id: "fourth", name: "Sam" },
+    ],
+  })
+  const cells = page.locator(".board-cell")
+  const scores = page.locator(".player-points")
+  assert.equal(await scores.count(), 4)
+  for (const [width, height] of [
+    [667, 375],
+    [740, 360],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const board = await page.locator(".game-board").boundingBox()
+    assert.equal(board.width, board.height)
+    assert.equal(await cells.count(), 225)
+    assert.ok(
+      await cells.evaluateAll(
+        (buttons, box) =>
+          buttons.every((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.width > 0 &&
+              r.height > 0 &&
+              r.left >= box.x &&
+              r.top >= box.y &&
+              r.right <= box.x + box.width &&
+              r.bottom <= box.y + box.height &&
+              el.contains(
+                document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+              )
+            )
+          }),
+        board
+      )
+    )
+    const controls = page.locator(
+      ".room-header, .players-panel, .game-status, .rack-slot, .rack-return, .play-button"
+    )
+    assert.equal(await controls.count(), 12)
+    assert.ok(
+      await controls.evaluateAll(
+        (items, edge) =>
+          items.every((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.left >= edge &&
+              r.right <= innerWidth &&
+              r.top >= 0 &&
+              r.bottom <= innerHeight
+            )
+          }),
+        board.x + board.width
+      )
+    )
+  }
+  const tile = page.getByRole("button", {
+    name: "Tile S, 1 point",
+    exact: true,
+  })
+  await tile.click()
+  await cells.first().click()
+  await page.locator(".rack-return").click()
+  await tile.press("Enter")
+  assert.equal(await page.locator('.board-cell[tabindex="0"]').count(), 1)
+  await page.keyboard.press("Shift+Tab")
+  assert.equal(await page.locator(":focus").getAttribute("data-col"), "0")
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await page.locator(":focus").getAttribute("data-col"), "1")
+  await cells.nth(112).click()
+  const standings = await scores.allTextContents()
+  await page.setViewportSize({ width: 375, height: 812 })
+  assert.equal(await page.locator(".pending").count(), 1)
+  assert.deepEqual(await scores.allTextContents(), standings)
+  assert.ok(await page.locator(".play-button").isEnabled())
+})
