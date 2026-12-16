@@ -15,6 +15,7 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run test:afk && npm run build",
     "preview": "vite preview",
     "test": "vitest run --dir party",
+    "afk": "node scripts/afk/local.mjs",
     "test:afk": "node --test scripts/afk/*.test.mjs",
     "test:ui": "node --test --test-concurrency=1 tests/review-regressions.test.mjs"
   },

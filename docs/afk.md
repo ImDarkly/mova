@@ -58,43 +58,32 @@ Use Windows, macOS, or Linux with Node.js 22 or later, Docker, the current Codex
 
 ### Windows from PowerShell
 
-1. Install Git for Windows, Node.js 22 or later, and Docker Desktop. Start Docker Desktop with Linux containers. In PowerShell, install Codex, then open a fresh PowerShell window if its command is missing from your PATH.
+If Codex is signed in to ChatGPT and you already have `%LOCALAPPDATA%\mova-afk\runner.env`, start from your `mova` folder:
 
-   ```powershell
-   npm.cmd install --global @openai/codex
-   ```
+```powershell
+npm.cmd run afk
+```
 
-2. From the repository root, install the app dependencies and browser, then prepare the Linux verification image. Codex and the scheduler themselves run on Windows.
+This defaults to a dry run. AFK reads your existing settings and checks that Windows protects your Codex sign-in before it starts a scan. The latest Codex CLI can use the native Windows sandbox without administrator setup on compatible Windows versions.
 
-   ```powershell
-   npm.cmd ci
-   npx.cmd playwright install chromium
-   docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
-   ```
+If this is your first run, install Node.js 22 or later, Git, and the [Codex CLI](https://github.com/openai/codex). Run `codex.cmd login` and choose **Sign in with ChatGPT**. Install the app dependencies and browser from the repository root:
 
-3. Create a dedicated Codex profile, sign in with ChatGPT, and set up the Windows sandbox. Approve the one-time Windows elevation prompt if Codex displays one.
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+```
 
-   ```powershell
-   $afkDir = Join-Path $env:LOCALAPPDATA 'mova-afk'
-   $env:CODEX_HOME = Join-Path $afkDir 'codex'
-   New-Item -ItemType Directory -Force $env:CODEX_HOME | Out-Null
-   codex.cmd -c 'cli_auth_credentials_store="file"' login
-   codex.cmd sandbox setup --elevated --current-user
-   ```
+Create `%LOCALAPPDATA%\mova-afk\runner.env` with the GitHub App ID and multiline PEM key, using the format below. On Windows, `AFK_CODEX_HOME` is optional if you use your default Codex sign-in or the existing AFK profile. Run `npm.cmd run afk` again after the App is installed on `mova` and the repo setup is complete.
 
-4. In `$afkDir\runner.env`, enter the same three settings shown in the macOS and Linux example below. Set `AFK_CODEX_HOME` to the full Windows path printed by `$env:CODEX_HOME`. Use a double-quoted value for the multiline App private key. Keep this file and the Codex profile under your Windows user account.
-5. In GitHub Actions repository variables, set `AFK_LOCAL_RUNNER` to `true`. With the labels and ruleset in place, run a dry run from PowerShell.
+After a successful dry run, set `AFK_LOCAL_RUNNER` to `true` in GitHub Actions repository variables. Use `npm.cmd run afk -- --schedule` to run at midnight Lisbon time, or `npm.cmd run afk -- --live` to start immediately. Leave the scheduler window open and the laptop awake for nightly runs.
 
-   ```powershell
-   $afkEnv = Join-Path $env:LOCALAPPDATA 'mova-afk\runner.env'
-   node --env-file "$afkEnv" scripts/afk/local.mjs all --dry-run
-   ```
+Docker Desktop is needed when AFK verifies implementation PRs. With Docker Desktop running, prepare the image once:
 
-   The dry run verifies that the Windows sandbox can write to the disposable workspace while blocking reads from the sign-in directory. If this check fails, complete Windows sandbox setup in Codex and rerun the dry run. After it passes, start the scheduler and keep the laptop awake overnight.
+```powershell
+docker build -f scripts/afk/Dockerfile -t mova-afk-worker scripts/afk
+```
 
-   ```powershell
-   node --env-file "$afkEnv" scripts/afk/local.mjs --schedule
-   ```
+If AFK reports that it could not verify either Windows sandbox, update Windows and Codex. On Windows versions without the native sandbox, the fallback is the one-time elevated setup. Open PowerShell as administrator under your own Windows account. Set `CODEX_HOME` to the same folder the runner uses, then run `codex.cmd sandbox setup --elevated --current-user`. Return to regular PowerShell and retry the dry run.
 
 ### macOS and Linux
 

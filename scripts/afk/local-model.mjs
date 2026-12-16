@@ -7,6 +7,7 @@ import { hostEnvironment } from "./host.mjs"
 
 export function localModelConfig(work, output, {
   platform = process.platform, source = process.env, home = homedir(),
+  windowsSandbox = "mxc",
 } = {}) {
   const windows = platform === "win32"
   const path = windows ? win32 : { resolve }
@@ -35,7 +36,8 @@ export function localModelConfig(work, output, {
     "-c", `permissions.afk-local.filesystem={ ${permissions} }`,
     "-c", "permissions.afk-local.network.enabled=true",
     "-c", "permissions.afk-local.network.allow_local_binding=true",
-    ...(windows ? ["-c", 'windows.sandbox="elevated"', "-c", "windows.allow_mxc=false"] : []),
+    ...(windows ? ["-c", `windows.sandbox="${windowsSandbox}"`,
+      "-c", `windows.allow_mxc=${windowsSandbox === "mxc"}`] : []),
   ]
   const pathValue = Object.entries(source).find(([name]) => name.toUpperCase() === "PATH")?.[1] ?? ""
   // npm's Windows launcher is a .cmd file. Run its JavaScript entry with Node to avoid cmd.exe.
@@ -56,10 +58,9 @@ export function localModelConfig(work, output, {
   return { program, prefix, env, config, profile, response: path.resolve(output, "response.json") }
 }
 
-let checkedWindowsSandbox = false
+let verifiedWindowsSandbox
 
 function checkWindowsSandbox(worker, work, output) {
-  if (checkedWindowsSandbox) return
   const marker = resolve(worker.profile, `.afk-probe-${randomUUID()}`)
   const resultPath = resolve(output, ".afk-sandbox-ok")
   const quote = value => `'${value.replaceAll("'", "''")}'`
@@ -75,10 +76,7 @@ function checkWindowsSandbox(worker, work, output) {
       ...worker.prefix, ...worker.config, "sandbox", "--",
       "powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded,
     ], { cwd: work, env: worker.env, timeout: 120_000, stdio: "ignore" })
-    if (result.status !== 0 || !existsSync(resultPath)) {
-      throw new Error("The Windows Codex sandbox could not isolate the sign-in profile. Complete Windows sandbox setup in Codex and retry the dry run.")
-    }
-    checkedWindowsSandbox = true
+    return result.status === 0 && existsSync(resultPath)
   } finally {
     rmSync(marker, { force: true })
     rmSync(resultPath, { force: true })
@@ -86,8 +84,19 @@ function checkWindowsSandbox(worker, work, output) {
 }
 
 export function runLocalModel(work, output, prompt, timeout) {
-  const worker = localModelConfig(work, output)
-  if (process.platform === "win32") checkWindowsSandbox(worker, work, output)
+  if (process.platform === "win32" && !verifiedWindowsSandbox) {
+    // MXC supports isolated reads without registering the elevated sandbox.
+    for (const windowsSandbox of ["mxc", "elevated"]) {
+      if (checkWindowsSandbox(localModelConfig(work, output, { windowsSandbox }), work, output)) {
+        verifiedWindowsSandbox = windowsSandbox
+        break
+      }
+    }
+    if (!verifiedWindowsSandbox) {
+      throw new Error("Codex could not verify credential isolation with either Windows sandbox. Update Windows and Codex, then retry. If your Windows version lacks MXC, use the one-time elevated sandbox setup in the guide.")
+    }
+  }
+  const worker = localModelConfig(work, output, { windowsSandbox: verifiedWindowsSandbox })
   const args = [
     ...worker.prefix, ...worker.config, "--ask-for-approval", "never",
     "exec", "--ephemeral", "--skip-git-repo-check",
