@@ -338,3 +338,56 @@ test("lobby replaces invitations while every seat is occupied", async (t) => {
   await copy.click()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
 })
+
+test("winner card keeps the full name, score and remaining ranks on narrow screens", async (t) => {
+  const { page, emit } = await openGame(t, myId, { width: 320, height: 812 })
+  const finish = async (name) => {
+    await emit({
+      type: "ROOM_STATE",
+      players: [players[0], { ...players[1], name }],
+    })
+    await emit({
+      type: "GAME_OVER",
+      winnerIds: [friendId],
+      scores: { [myId]: 21, [friendId]: 32 },
+    })
+    await page.getByText(name, { exact: true }).waitFor()
+    const card = page.locator(".winner-card")
+    assert.match(await card.innerText(), /32 points/)
+    assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    assert.deepEqual(await page.locator(".rank-number").allTextContents(), [
+      "2",
+    ])
+    assert.equal(await page.getByText(name, { exact: true }).count(), 1)
+  }
+  await finish("MIDNIGHTWORDCHAMPION")
+  await page.getByText("You finished 2nd with 21 points.").waitFor()
+  await page.setViewportSize({ width: 320, height: 300 })
+  await finish("W".repeat(20))
+  await page.getByRole("button", { name: "Back to home" }).click()
+  await page.getByLabel("Your name").waitFor()
+})
+
+test("ties keep shared ranks and a solo win has no empty standings", async (t) => {
+  const { page, emit } = await openGame(t)
+  await emit({
+    type: "ROOM_STATE",
+    players: [...players, { ...players[1], id: "third", name: "Sam" }],
+  })
+  await emit({
+    type: "GAME_OVER",
+    winnerIds: [myId, friendId],
+    scores: { [myId]: 5, [friendId]: 5, third: 3 },
+  })
+  await page.getByText("It's a tie").waitFor()
+  assert.deepEqual(await page.locator(".rank-number").allTextContents(), [
+    "1",
+    "1",
+    "3",
+  ])
+  await emit({ type: "ROOM_STATE", players: [players[0]] })
+  await emit({ type: "GAME_OVER", winnerIds: [myId], scores: { [myId]: 1 } })
+  await page.getByText("You win", { exact: true }).waitFor()
+  await page.getByText("1 point", { exact: true }).waitFor()
+  assert.equal(await page.locator(".piece-card").count(), 0)
+})
