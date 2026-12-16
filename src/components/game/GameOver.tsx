@@ -25,46 +25,70 @@ export default function GameOver({
     type: "ordinal",
   }).select(place)
   const ordinal = t(`labels.gameOver.ordinal_${category}`, { count: place })
-  const heading =
-    result.winnerIds.length > 1
-      ? t("labels.gameOver.tie")
-      : result.winnerIds.includes(me)
-        ? t("labels.gameOver.win")
-        : t("labels.gameOver.winner", {
-            name: players.find((p) => p.id === result.winnerIds[0])?.name ?? "",
-          })
+  const winner =
+    result.winnerIds.length === 1
+      ? players.find((player) => player.id === result.winnerIds[0])
+      : undefined
+  const remaining = sorted.filter((player) => player !== winner)
   return (
     <main className="page-shell">
       <div className="page-column">
         <Crown className="mx-auto size-11 text-[#ffc074]" aria-hidden="true" />
-        <h1 className="page-heading">{heading}</h1>
+        {winner ? (
+          <div className="winner-card">
+            <h1>
+              <span className="block text-xs font-black tracking-widest uppercase">
+                {t(
+                  winner.id === me
+                    ? "labels.gameOver.win"
+                    : "labels.gameOver.winner"
+                )}
+              </span>
+              <span className="my-1 block text-lg font-black wrap-anywhere">
+                {winner.name}
+              </span>
+            </h1>
+            <p>
+              {t("labels.gameOver.points", {
+                count: result.scores[winner.id] ?? 0,
+              })}
+            </p>
+          </div>
+        ) : (
+          <h1 className="page-heading">{t("labels.gameOver.tie")}</h1>
+        )}
         <p className="page-copy">
-          {t("labels.gameOver.finished", { place: ordinal, score })}
+          {t("labels.gameOver.finished", { place: ordinal, count: score })}
         </p>
-        <div className="piece-card">
-          {sorted.map((p) => {
-            const points = result.scores[p.id] ?? 0
-            const rank =
-              1 +
-              sorted.filter((other) => (result.scores[other.id] ?? 0) > points)
-                .length
-            return (
-              <div
-                key={p.id}
-                className={`seat-row ranking-row ${result.winnerIds.includes(p.id) ? "winner-row" : ""} ${p.id === me ? "my-ranking" : ""}`}
-              >
-                <span className="rank-number">{rank}</span>
-                <Pawn index={players.findIndex((other) => other.id === p.id)} />
-                <span className="truncate">
-                  {p.id === me ? t("labels.you") : p.name}
-                </span>
-                <span className="ml-auto text-lg font-semibold tabular-nums">
-                  {points}
-                </span>
-              </div>
-            )
-          })}
-        </div>
+        {remaining.length > 0 && (
+          <div className="piece-card">
+            {remaining.map((p) => {
+              const points = result.scores[p.id] ?? 0
+              const rank =
+                1 +
+                sorted.filter(
+                  (other) => (result.scores[other.id] ?? 0) > points
+                ).length
+              return (
+                <div
+                  key={p.id}
+                  className={`seat-row ranking-row ${result.winnerIds.includes(p.id) ? "winner-row" : ""} ${p.id === me ? "my-ranking" : ""}`}
+                >
+                  <span className="rank-number">{rank}</span>
+                  <Pawn
+                    index={players.findIndex((other) => other.id === p.id)}
+                  />
+                  <span className="truncate">
+                    {p.id === me ? t("labels.you") : p.name}
+                  </span>
+                  <span className="ml-auto text-lg font-semibold tabular-nums">
+                    {points}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
         <Button className="page-action" onClick={() => navigate("/")}>
           <House size={18} />
           {t("labels.gameOver.goHome")}

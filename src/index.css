@@ -810,6 +810,16 @@ button:disabled {
   color: #d8b9a8;
   flex-shrink: 0;
 }
+.winner-card {
+  background: #f6ead8;
+  color: #3a1f28;
+  padding: 12px 6px;
+  border-radius: 12px;
+  box-shadow: 0 4px 0 #c7ac88;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
 .winner-row {
   background: rgba(255, 192, 116, 0.18);
   border-color: rgba(255, 192, 116, 0.55);
