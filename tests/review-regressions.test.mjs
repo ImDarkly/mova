@@ -278,6 +278,62 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
 
+test("confirmed lobby exits remove only the current lobby history entry", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  let connections = 0
+  await page.routeWebSocket("**/parties/**", (ws) => {
+    connections++
+    ws.send(JSON.stringify({ type: "ROOM_STATE", players }))
+  })
+  const leave = async (action) => {
+    await page.getByRole("button", { name: "Leave", exact: true }).click()
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: action, exact: true })
+      .click()
+    await page.getByRole("alertdialog").waitFor({ state: "detached" })
+  }
+  const url = origin + "/room/ABC346"
+  await page.goto(origin)
+  await page.getByLabel("Your name").fill("Emily")
+  const join = async () => {
+    await page.locator("#room-code").fill("ABC346")
+    await page.getByText("Join room", { exact: true }).click()
+    await page.getByText("James", { exact: true }).waitFor()
+  }
+  await join()
+  await leave("Stay")
+  assert.equal(page.url(), url)
+  assert.equal(connections, 1)
+  await leave("Leave")
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  assert.equal(page.url(), origin + "/")
+  await join()
+  assert.equal(connections, 2)
+  await page.goto(origin + "/previous")
+  await page.goto(url)
+  await page.getByText("James", { exact: true }).waitFor()
+  await leave("Leave")
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  assert.equal(page.url(), origin + "/previous")
+  assert.equal(connections, 3)
+})
+
+test("leaving a game keeps the previous game history entry", async (t) => {
+  const { page } = await openGame(t, myId, { width: 1280, height: 800 })
+  await page.getByRole("button", { name: "Leave", exact: true }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Leave", exact: true })
+    .click()
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  await page.waitForURL(origin + "/game/ABC123")
+})
+
 test("lobby replaces invitations while every seat is occupied", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
