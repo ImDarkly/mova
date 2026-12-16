@@ -158,22 +158,6 @@ The UI tests start their own Vite server and use fixed WebSocket responses, so n
 
 ## Overnight AFK pipeline
 
-AFK publishes ideas with prototypes as GitHub Discussions, writes specs for discussions labeled `afk-approved`, and opens implementation PRs for eligible specs. Human maintainers review the PRs and decide whether to merge.
+The **Run Mova AFK** ChatGPT task runs daily at midnight in `Europe/Lisbon`. It uses the connected GitHub profile in the cloud. Each [proposal](https://github.com/ImDarkly/mova/issues?q=is%3Aissue+is%3Aopen+label%3Aafk-idea) includes evidence and a prototype screenshot. Add `afk-approved` to get a spec on the same issue. Review the spec and add `afk-build` to request a PR. Only humans review and merge.
 
-Register a private GitHub App under your existing GitHub account and install it on this repository. Add `AFK_APP_ID` as an Actions variable and `AFK_APP_PRIVATE_KEY` and `CODEX_API_KEY` as Actions secrets. Set up the **AFK Ideas** category, labels and default branch rules, then dispatch a dry run. The built-in scanner follows the original AFK exploration workflow. Before approval, temporary prototypes produce screenshots for the Discussion. See the [AFK setup and approval guide](docs/afk.md).
-
-To use your ChatGPT subscription, run AFK on an overnight computer with the [local runner](docs/afk.md#use-a-chatgpt-subscription-on-an-overnight-computer).
-
-The workflow is scheduled for midnight Lisbon time every night using `0 0 * * *` in `Europe/Lisbon`. Its manual dispatch defaults to dry run. To plan the three stages locally using an existing scan report, run `AFK_SCAN_REPORT=/path/to/ideas.json node scripts/afk/run.mjs all --dry-run`.
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `AFK_MAX_IDEAS` | `3` | Maximum ideas published per run |
-| `AFK_MAX_PRS` | `2` | Maximum implementation PRs per run |
-| `AFK_SPEC_GATE` | `true` | Require `afk-build` on the spec issue |
-| `AFK_SCAN_SCRIPT` | Unset | Override the built-in scanner with a repository-relative Bash entry point |
-| `AFK_FOCUS` | Unset | Limit the built-in scan to a page, feature, or area |
-| `AFK_SCAN_REPORT` | Unset | Read a scan's JSON and adjacent media files |
-| `AFK_WORKER_IMAGE` | `mova-afk-worker` | Docker image used by the scanner and build worker |
-| `AFK_ARTIFACT_URL` | Workflow run URL in Actions | URL where reviewers access screenshots and recordings |
-| `AFK_OUTPUT_DIR` | `afk-output/` | Run log and media output directory |
+The task allows up to three ideas and two PRs per run. Edit the task to adjust the limits or pause it to stop. See the [setup and review guide](docs/afk.md) for all labels, the read-only queue and legacy runner options.
