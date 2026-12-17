@@ -8,3 +8,14 @@ export function generateRoomId() {
   }
   return result
 }
+
+const roomCode = new RegExp(`^[a-zA-Z0-9]{${ROOM_CODE_LENGTH}}$`)
+
+export function parseRoomPaste(text: string, origin: string) {
+  const value = text.trim()
+  // Only accept the exact format produced by useCopyRoomLink.
+  const prefix = `${origin}/room/`
+  const fromLink = value.startsWith(prefix)
+  const code = fromLink ? value.slice(prefix.length) : value
+  return roomCode.test(code) ? { code: code.toUpperCase(), fromLink } : null
+}

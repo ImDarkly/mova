@@ -391,3 +391,63 @@ test("ties keep shared ranks and a solo win has no empty standings", async (t) =
   await page.getByText("1 point", { exact: true }).waitFor()
   assert.equal(await page.locator(".piece-card").count(), 0)
 })
+
+test("room paste accepts only complete codes or local invite URLs", async () => {
+  const { parseRoomPaste } = await server.ssrLoadModule("/src/lib/roomId.ts")
+  const site = "https://mova.example"
+  assert.deepEqual(parseRoomPaste("abc346", site), {
+    code: "ABC346",
+    fromLink: false,
+  })
+  assert.deepEqual(parseRoomPaste(site + "/room/abC346", site), {
+    code: "ABC346",
+    fromLink: true,
+  })
+  for (const value of [
+    "https://mova.example.other/room/ABC346",
+    "https://user@mova.example/room/ABC346",
+    "http://mova.example/room/ABC346",
+    "/room/ABC346",
+    site + "/game/ABC346",
+    site + "/room/ABC346/more",
+    site + "/room/ABC346?x=1",
+    site + "/room/ABC-46",
+    site + "/room/ABC34",
+    site + "/room/ABC3467",
+  ])
+    assert.equal(parseRoomPaste(value, site), null, value)
+})
+
+test("pasting a link fills all slots and waits for a name and explicit join", async (t) => {
+  const context = await browser.newContext({
+    permissions: ["clipboard-read", "clipboard-write"],
+  })
+  t.after(() => context.close())
+  let connections = 0
+  await context.routeWebSocket("**/parties/**", (socket) => {
+    connections++
+    socket.send(JSON.stringify({ type: "ROOM_STATE", players }))
+  })
+  const page = await context.newPage()
+  await page.goto(origin)
+  const field = page.getByLabel("Room code or invite link")
+  const paste = async (text) => {
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+    await field.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
+  }
+  await field.fill("ab")
+  await paste("https://other.example/room/ABC346")
+  assert.equal(await field.inputValue(), "AB")
+  await paste(origin + "/room/abc346")
+  await page.getByRole("status").filter({ hasText: "Code filled" }).waitFor()
+  assert.equal(await field.inputValue(), "ABC346")
+  assert.ok(await page.getByRole("button", { name: "Join room" }).isDisabled())
+  await field.press("Enter")
+  await page.getByLabel("Your name").fill("Mia")
+  assert.equal(page.url(), origin + "/")
+  assert.equal(connections, 0)
+  await field.press("Enter")
+  await page.waitForURL(origin + "/room/ABC346")
+  await page.getByText("James", { exact: true }).waitFor()
+  assert.equal(connections, 1)
+})
