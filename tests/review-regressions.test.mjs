@@ -55,8 +55,10 @@ async function openGame(
     localStorage.setItem("playerName", "Emily")
   }, myId)
   let socket
+  const sent = []
   await context.routeWebSocket("**/parties/**", (ws) => {
     socket = ws
+    ws.onMessage((data) => sent.push(JSON.parse(data)))
     for (const message of [
       { type: "ROOM_STATE", players },
       { type: "RACK_STATE", tiles },
@@ -97,8 +99,94 @@ async function openGame(
       })
       .click()
   }
-  return { page, emit, place }
+  return { page, emit, place, sent }
 }
+
+async function confirmSkip(page) {
+  await page.getByRole("alertdialog").waitFor({ state: "detached" })
+  const more = page.getByRole("button", { name: "More" })
+  if (await more.isVisible()) {
+    await more.click()
+    await page.getByRole("menuitem", { name: "Skip turn" }).click()
+  } else {
+    await page.getByRole("button", { name: "Skip turn" }).click()
+  }
+  await page
+    .getByRole("alertdialog")
+    .getByText("Skip turn", { exact: true })
+    .click()
+}
+
+test("a pass locks moves through unrelated snapshots until a fresh turn", async (t) => {
+  const { page, emit, place, sent } = await openGame(t)
+  await place()
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  assert.equal(await page.locator(".pending").count(), 0)
+  await emit({ type: "BOARD_STATE", board: {} })
+  await emit({ type: "RACK_STATE", tiles })
+  const tile = page.getByRole("button", { name: "Tile S, 1 point" })
+  assert.ok(await tile.isDisabled())
+  assert.ok(await page.locator(".skip-button").isDisabled())
+  await page.getByRole("button", { name: "More" }).click()
+  const skip = page.getByRole("menuitem", { name: "Skip turn" })
+  await skip.waitFor()
+  assert.ok(await skip.isDisabled())
+  await page.keyboard.press("Escape")
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores: {} })
+  assert.ok(await tile.isEnabled())
+  await confirmSkip(page)
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores: {} })
+  assert.ok(await tile.isDisabled())
+  assert.match(await page.innerText(".game-status"), /James is playing/)
+})
+
+test("a lost skip reply offers recovery without resending", async (t) => {
+  const { page, emit, sent } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await page.clock.install()
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  await page.clock.fastForward(10_001)
+  const reload = page.getByRole("button", { name: "Reload game" })
+  await reload.waitFor()
+  assert.ok(await page.locator(".skip-button").isDisabled())
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores: {} })
+  assert.equal(await reload.count(), 0)
+  assert.ok(await page.locator(".skip-button").isEnabled())
+})
+
+test("cancelling or failing a pass keeps the draft available for retry", async (t) => {
+  const { page, place, sent } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await place()
+  await page.locator(".skip-button").click()
+  await page.getByRole("button", { name: "Keep playing" }).click()
+  assert.equal(await page.locator(".pending").count(), 2)
+  await page.evaluate(() => {
+    const original = WebSocket.prototype.send
+    WebSocket.prototype.send = function (message) {
+      if (JSON.parse(message).type === "SKIP_TURN") {
+        WebSocket.prototype.send = original
+        throw new Error("Simulated send failure")
+      }
+      return original.call(this, message)
+    }
+  })
+  await confirmSkip(page)
+  await page.getByText("Failed to skip turn").waitFor({ timeout: 5000 })
+  assert.equal(await page.locator(".pending").count(), 2)
+  assert.ok(await page.locator(".skip-button").isEnabled())
+  await confirmSkip(page)
+  await page.getByText("Skipping turn…").waitFor()
+  assert.equal(sent.filter((m) => m.type === "SKIP_TURN").length, 1)
+})
 
 test("accepted word clears submission and old placements when the same player plays again", async (t) => {
   const { page, emit, place } = await openGame(t)
@@ -197,6 +285,104 @@ test("leave confirmation survives an opponent finishing a turn", async (t) => {
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
 
+async function inviteBrowser(t) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  })
+  t.after(() => context.close())
+  const connections = []
+  await context.routeWebSocket("**/parties/**", (ws) => {
+    connections.push(ws)
+    const name = new URL(ws.url()).searchParams.get("name")
+    ws.send(
+      JSON.stringify({ type: "ROOM_STATE", players: [{ ...players[0], name }] })
+    )
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  return { page, connections }
+}
+
+test("an invite waits for a name before connecting and remembers it on refresh", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  const url = origin + "/room/ABC346"
+  await page.goto(url)
+  const input = page.getByLabel("Your name")
+  await page.getByRole("heading", { name: "Join room ABC346" }).waitFor()
+  assert.equal(await input.getAttribute("maxlength"), "20")
+  assert.ok(await input.evaluate((field) => field.required))
+  await input.fill("   ")
+  assert.ok(await page.getByRole("button", { name: "Join room" }).isDisabled())
+  await input.press("Enter")
+  assert.equal(connections.length, 0)
+  await input.fill(" Mia ")
+  await input.press("Enter")
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(page.url(), url)
+  assert.equal(connections.length, 1)
+  const first = new URL(connections[0].url())
+  assert.match(first.pathname, /\/ABC346$/)
+  assert.equal(first.searchParams.get("name"), "Mia")
+  const id = await page.evaluate(() => localStorage.getItem("clientId"))
+  assert.ok(id)
+  await page.reload()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(await input.count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem("clientId")), id)
+})
+
+test("a blank saved name prompts and a full room still returns to Home", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => localStorage.setItem("playerName", "   "))
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  assert.equal(connections.length, 0)
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  connections[0].send(JSON.stringify({ type: "ROOM_FULL" }))
+  await page.getByRole("button", { name: "Create a room" }).waitFor()
+  assert.equal(page.url(), origin + "/")
+})
+
+test("a guest can join with storage blocked", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage disabled", "SecurityError")
+      },
+    })
+  })
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  assert.equal(new URL(connections[0].url()).searchParams.get("name"), "Mia")
+})
+
+test("forgetting a visit-only name clears it for the next invite", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "playerName") throw new Error("denied")
+      return setItem.call(this, key, value)
+    }
+  })
+  await page.goto(origin + "/room/ABC346")
+  await page.getByLabel("Your name").fill("Mia")
+  await page.getByRole("button", { name: "Join room" }).click()
+  await page.getByText("Mia", { exact: true }).waitFor()
+  connections[0].send(JSON.stringify({ type: "ROOM_FULL" }))
+  const field = page.getByLabel("Your name")
+  await field.waitFor()
+  assert.equal(await field.inputValue(), "Mia")
+  await page.getByRole("button", { name: "Forget name" }).click()
+  await page.goBack()
+  await page.getByRole("heading", { name: "Join room ABC346" }).waitFor()
+  assert.equal(connections.length, 1)
+})
+
 test("short-screen Home keeps the join controls reachable by scrolling", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 667, height: 375 },
@@ -278,6 +464,247 @@ test("desktop leave confirmation survives a fresh rack snapshot", async (t) => {
   await page.getByRole("alertdialog").waitFor({ state: "detached" })
 })
 
+test("keyboard entry stays beside a draft and skips occupied neighbors", async (t) => {
+  const { page, emit } = await openGame(t)
+  const entry = page.locator('.board-cell[tabindex="0"]')
+  const tile = (letter) =>
+    page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+  assert.equal(await entry.count(), 0)
+  await tile("S").press("Enter")
+  await page.keyboard.press("Shift+Tab")
+  assert.match(
+    await page.locator(":focus").getAttribute("aria-label"),
+    /Row 8, column 8,/
+  )
+  await page.keyboard.press("Enter")
+  await tile("O").press("Enter")
+  assert.ok(await tile("O").evaluate((el) => el === document.activeElement))
+  assert.equal(await entry.count(), 1)
+  for (
+    let i = 0;
+    i < 3 && !(await entry.evaluate((el) => el === document.activeElement));
+    i++
+  ) {
+    await page.keyboard.press("Shift+Tab")
+  }
+  assert.match(
+    await page.locator(":focus").getAttribute("aria-label"),
+    /Row 8, column 9,/
+  )
+  assert.equal(await page.locator(".pending").count(), 1)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  assert.equal(await page.locator(".pending").count(), 2)
+  await emit({ type: "BOARD_STATE", board: { "8,9": tiles[2] } })
+  await page.locator(".board-square .game-tile:not(.pending)").waitFor()
+  await tile("B").press("Enter")
+  assert.match(await entry.getAttribute("aria-label"), /Row 8, column 9,/)
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores: {} })
+  await entry.waitFor({ state: "detached" })
+  assert.equal(await entry.count(), 0)
+})
+
+test("draft bonuses follow the board and disappear on return or confirmation", async (t) => {
+  const { page, emit } = await openGame(t)
+  const badges = page.locator(".draft-bonus")
+  const put = async (letter, row, col) => {
+    await page
+      .getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+      .click()
+    await page.locator(`[data-row="${row}"][data-col="${col}"]`).click()
+  }
+  await put("S", 7, 7)
+  await put("O", 7, 8)
+  assert.equal(await badges.count(), 0)
+  await put("A", 7, 11)
+  await put("B", 1, 5)
+  await put("C", 1, 1)
+  await put("D", 0, 14)
+  assert.deepEqual(await badges.allTextContents(), ["TW", "DW", "TL", "DL"])
+  const pendingA = page.getByRole("button", {
+    name: "Return tile A, 1 point to rack",
+  })
+  assert.equal(await pendingA.getAttribute("aria-description"), "double letter")
+  await pendingA.press("Enter")
+  assert.equal(await badges.count(), 3)
+  await put("A", 7, 9)
+  assert.equal(await pendingA.getAttribute("aria-description"), null)
+  assert.equal(await badges.count(), 3)
+  await page.getByRole("button", { name: "Return tiles to rack" }).click()
+  assert.equal(await badges.count(), 0)
+  await put("E", 7, 11)
+  assert.equal(await badges.innerText(), "DL")
+  await emit({ type: "BOARD_STATE", board: { "7,11": tiles[6] } })
+  await emit({ type: "RACK_STATE", tiles: tiles.slice(0, 6) })
+  await page.locator(".board-square .pending").waitFor({ state: "detached" })
+  assert.equal(await badges.count(), 0)
+  assert.equal(
+    await page.locator(".board-square .tile-letter").innerText(),
+    "E"
+  )
+})
+
+test("lobby names wrap without clipping the status or pushing controls off screen", async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  t.after(() => page.close())
+  await page.addInitScript((id) => {
+    localStorage.setItem("clientId", id)
+    localStorage.setItem("playerName", "Mia")
+  }, myId)
+  let socket
+  const roster = [
+    { ...players[0], name: "Mia" },
+    { ...players[1], name: "Alexandria Parker A" },
+    { ...players[1], id: "third", name: "Alexandria Parker B" },
+  ]
+  const send = () =>
+    socket.send(JSON.stringify({ type: "ROOM_STATE", players: roster }))
+  await page.routeWebSocket("**/parties/**", (ws) => {
+    socket = ws
+    send()
+  })
+  await page.goto(origin + "/room/ABC123")
+  await page.getByText("Alexandria Parker B").waitFor()
+  const checkFit = async () => {
+    const rows = page.locator(".seat-row:not(.seat-empty)")
+    assert.ok(
+      await rows.evaluateAll((list) =>
+        list.every((row) =>
+          [row, ...row.children].every(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight
+          )
+        )
+      )
+    )
+  }
+  await checkFit()
+  const ready = page.getByRole("button", { name: "I'm ready" })
+  const box = await ready.boundingBox()
+  assert.ok(box.y + box.height <= 720)
+  await page.setViewportSize({ width: 320, height: 520 })
+  roster.push({ ...players[1], id: "fourth" })
+  roster[0].name = "W".repeat(20)
+  for (const label of ["Not ready", "Ready", "Away"]) {
+    roster[0].ready = label === "Ready"
+    roster[0].connected = label !== "Away"
+    send()
+    await page.getByText(roster[0].name).waitFor()
+    await page
+      .locator(".seat-row")
+      .first()
+      .getByText(label, { exact: true })
+      .waitFor()
+    await checkFit()
+  }
+  await ready.scrollIntoViewIfNeeded()
+  const scrolled = await ready.boundingBox()
+  assert.ok(scrolled.y >= 0 && scrolled.y + scrolled.height <= 520)
+})
+
+test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
+  const { page, emit } = await openGame(t)
+  const status = page.locator(".game-status")
+  const tile = (letter) => page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+  const selected = async (letter) =>
+    assert.equal(await status.innerText(), `Your turn · ${letter} selected`)
+
+  await tile("S").press("Enter")
+  await selected("S")
+  await page.keyboard.press("Escape")
+  assert.match(await status.innerText(), /Tap a tile/)
+  await tile("S").click()
+  await page.getByRole("button", { name: "Row 8, column 8, centre star" }).click()
+  assert.match(await status.innerText(), /Press Play word/)
+  await tile("A").click()
+  await selected("A")
+  await tile("O").click()
+  await selected("O")
+  await tile("O").click()
+  assert.match(await status.innerText(), /Press Play word/)
+  await tile("O").click()
+  await emit({ type: "RACK_STATE", tiles: [tiles[0], tiles[0]] })
+  assert.match(await status.innerText(), /Tap a tile/)
+  await tile("S").first().click()
+  const previous = await status.locator("strong").elementHandle()
+  await tile("S").last().click()
+  await selected("S")
+  assert.equal(await previous.evaluate((node) => node.isConnected), false)
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores: {} })
+  assert.match(await status.innerText(), /James is playing/)
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores: {} })
+  assert.match(await status.innerText(), /Tap a tile/)
+})
+
+test("forgetting a name is explicit, reversible and keeps the client ID", async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
+  t.after(() => page.close())
+  await page.goto(origin)
+  const field = page.getByLabel("Your name")
+  const forget = page.getByRole("button", { name: "Forget name" })
+  const undo = page.getByRole("button", { name: "Undo" })
+  await field.waitFor()
+  assert.equal(await forget.count(), 0)
+  await page.evaluate(() => localStorage.setItem("clientId", "same"))
+  await field.fill(" Mia ")
+  await field.fill("  ")
+  assert.ok(await page.getByText("Create a room").isDisabled())
+  await page.reload()
+  assert.equal(await field.inputValue(), "Mia")
+  await forget.press("Enter")
+  assert.equal(await field.inputValue(), "")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    null
+  )
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("clientId")),
+    "same"
+  )
+  await undo.press("Space")
+  assert.equal(await field.inputValue(), "Mia")
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("playerName")),
+    "Mia"
+  )
+  await forget.click()
+  await field.fill("Sam")
+  assert.equal(await undo.count(), 0)
+  await page.reload()
+  assert.equal(await field.inputValue(), "Sam")
+  await page.evaluate(() => {
+    Storage.prototype.removeItem = () => {
+      throw new Error("denied")
+    }
+  })
+  await forget.click()
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.equal(await field.inputValue(), "Sam")
+  await page.reload()
+  await forget.click()
+  await page.reload()
+  assert.equal(await field.inputValue(), "")
+  assert.equal(await undo.count(), 0)
+})
+
+test("blocked storage keeps name editing available without claiming success", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("denied")
+      },
+    })
+  })
+  await page.goto(origin)
+  await page.getByLabel("Your name").fill("Mia")
+  assert.match(await page.locator("#name-helper").innerText(), /Try again/)
+  assert.ok(await page.getByText("Create a room").isEnabled())
+  assert.equal(await page.getByText("Forget name").count(), 0)
+})
+
 test("lobby replaces invitations while every seat is occupied", async (t) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -337,6 +764,62 @@ test("lobby replaces invitations while every seat is occupied", async (t) => {
   await page.evaluate(() => navigator.clipboard.writeText(""))
   await copy.click()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
+})
+
+test("confirmed lobby exits remove only the current lobby history entry", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  let connections = 0
+  await page.routeWebSocket("**/parties/**", (ws) => {
+    connections++
+    ws.send(JSON.stringify({ type: "ROOM_STATE", players }))
+  })
+  const leave = async (action) => {
+    await page.getByRole("button", { name: "Leave", exact: true }).click()
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: action, exact: true })
+      .click()
+    await page.getByRole("alertdialog").waitFor({ state: "detached" })
+  }
+  const url = origin + "/room/ABC346"
+  await page.goto(origin)
+  await page.getByLabel("Your name").fill("Emily")
+  const join = async () => {
+    await page.locator("#room-code").fill("ABC346")
+    await page.getByText("Join room", { exact: true }).click()
+    await page.getByText("James", { exact: true }).waitFor()
+  }
+  await join()
+  await leave("Stay")
+  assert.equal(page.url(), url)
+  assert.equal(connections, 1)
+  await leave("Leave")
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  assert.equal(page.url(), origin + "/")
+  await join()
+  assert.equal(connections, 2)
+  await page.goto(origin + "/previous")
+  await page.goto(url)
+  await page.getByText("James", { exact: true }).waitFor()
+  await leave("Leave")
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  assert.equal(page.url(), origin + "/previous")
+  assert.equal(connections, 3)
+})
+
+test("leaving a game keeps the previous game history entry", async (t) => {
+  const { page } = await openGame(t, myId, { width: 1280, height: 800 })
+  await page.getByRole("button", { name: "Leave", exact: true }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Leave", exact: true })
+    .click()
+  await page.getByLabel("Your name").waitFor()
+  await page.goBack()
+  await page.waitForURL(origin + "/game/ABC123")
 })
 
 test("winner card keeps the full name, score and remaining ranks on narrow screens", async (t) => {
@@ -400,7 +883,7 @@ test("room paste accepts only complete codes or local invite URLs", async () => 
     fromLink: false,
   })
   assert.deepEqual(parseRoomPaste(site + "/room/abC346", site), {
-    code: "ABC346",
+    code: "abC346",
     fromLink: true,
   })
   for (const value of [
@@ -418,36 +901,137 @@ test("room paste accepts only complete codes or local invite URLs", async () => 
     assert.equal(parseRoomPaste(value, site), null, value)
 })
 
-test("pasting a link fills all slots and waits for a name and explicit join", async (t) => {
-  const context = await browser.newContext({
-    permissions: ["clipboard-read", "clipboard-write"],
+for (const method of ["Enter", "click", "edit"]) {
+  test(`pasting a mixed-case invite joins the right room via ${method}`, async (t) => {
+    const context = await browser.newContext({
+      permissions: ["clipboard-read", "clipboard-write"],
+    })
+    t.after(() => context.close())
+    const rooms = []
+    await context.routeWebSocket("**/parties/**", (socket) => {
+      rooms.push(new URL(socket.url()).pathname.split("/").at(-1))
+      socket.send(JSON.stringify({ type: "ROOM_STATE", players }))
+    })
+    const page = await context.newPage()
+    await page.goto(origin)
+    const field = page.getByLabel("Room code or invite link")
+    const join = page.getByRole("button", { name: "Join room", exact: true })
+    const paste = async (text) => {
+      await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+      await field.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
+    }
+    await field.fill("ab")
+    await paste("https://other.example/room/ABC346")
+    assert.equal(await field.inputValue(), "AB")
+    await paste(origin + "/room/abC346")
+    await page.getByRole("status").filter({ hasText: "Code filled" }).waitFor()
+    assert.equal(await field.inputValue(), "ABC346")
+    assert.ok(await join.isDisabled())
+    await field.press("Enter")
+    await page.getByLabel("Your name").fill("Mia")
+    assert.equal(page.url(), origin + "/")
+    assert.deepEqual(rooms, [])
+
+    const expected = method === "edit" ? "ABC347" : "abC346"
+    if (method === "edit") {
+      await field.press("End")
+      await field.press("Backspace")
+      await field.press("7")
+      assert.equal(await field.inputValue(), expected)
+    }
+    if (method === "Enter") await field.press("Enter")
+    else await join.click()
+    await page.waitForURL(origin + "/room/" + expected)
+    await page.getByText("James", { exact: true }).waitFor()
+    assert.deepEqual(rooms, [expected])
   })
-  t.after(() => context.close())
-  let connections = 0
-  await context.routeWebSocket("**/parties/**", (socket) => {
-    connections++
-    socket.send(JSON.stringify({ type: "ROOM_STATE", players }))
+}
+
+test("landscape phones keep all squares playable and retain drafts on rotation", async (t) => {
+  const { page, emit } = await openGame(t)
+  await emit({
+    type: "ROOM_STATE",
+    players: [
+      ...players,
+      { ...players[0], id: "third", name: "MIDNIGHTWORDCHAMPION" },
+      { ...players[1], id: "fourth", name: "Sam" },
+    ],
   })
-  const page = await context.newPage()
-  await page.goto(origin)
-  const field = page.getByLabel("Room code or invite link")
-  const paste = async (text) => {
-    await page.evaluate((value) => navigator.clipboard.writeText(value), text)
-    await field.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: myId,
+    scores: { [myId]: 18, [friendId]: 25, third: 11, fourth: 8 },
+  })
+  const cells = page.locator(".board-cell")
+  const scores = page.locator(".player-points")
+  assert.equal(await scores.count(), 4)
+  for (const [width, height] of [
+    [667, 375],
+    [740, 360],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const board = await page.locator(".game-board").boundingBox()
+    assert.equal(board.width, board.height)
+    assert.equal(await cells.count(), 225)
+    assert.ok(
+      await cells.evaluateAll(
+        (buttons, box) =>
+          buttons.every((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.width > 0 &&
+              r.height > 0 &&
+              r.left >= box.x &&
+              r.top >= box.y &&
+              r.right <= box.x + box.width &&
+              r.bottom <= box.y + box.height &&
+              el.contains(
+                document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+              )
+            )
+          }),
+        board
+      )
+    )
+    const controls = page.locator(
+      ".room-header, .players-panel, .game-status, .rack-slot, .rack-return, .play-button"
+    )
+    assert.equal(await controls.count(), 12)
+    assert.ok(
+      await controls.evaluateAll(
+        (items, edge) =>
+          items.every((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.left >= edge &&
+              r.right <= innerWidth &&
+              r.top >= 0 &&
+              r.bottom <= innerHeight
+            )
+          }),
+        board.x + board.width
+      )
+    )
   }
-  await field.fill("ab")
-  await paste("https://other.example/room/ABC346")
-  assert.equal(await field.inputValue(), "AB")
-  await paste(origin + "/room/abc346")
-  await page.getByRole("status").filter({ hasText: "Code filled" }).waitFor()
-  assert.equal(await field.inputValue(), "ABC346")
-  assert.ok(await page.getByRole("button", { name: "Join room" }).isDisabled())
-  await field.press("Enter")
-  await page.getByLabel("Your name").fill("Mia")
-  assert.equal(page.url(), origin + "/")
-  assert.equal(connections, 0)
-  await field.press("Enter")
-  await page.waitForURL(origin + "/room/ABC346")
-  await page.getByText("James", { exact: true }).waitFor()
-  assert.equal(connections, 1)
+  const tile = page.getByRole("button", {
+    name: "Tile S, 1 point",
+    exact: true,
+  })
+  await tile.click()
+  await cells.first().click()
+  await page.locator(".rack-return").click()
+  await tile.press("Enter")
+  assert.equal(await page.locator('.board-cell[tabindex="0"]').count(), 1)
+  await page.keyboard.press("Shift+Tab")
+  assert.equal(await page.locator(":focus").getAttribute("data-col"), "0")
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await page.locator(":focus").getAttribute("data-col"), "1")
+  await cells.nth(112).click()
+  const standings = ["18", "25", "11", "8"]
+  assert.deepEqual(await scores.allTextContents(), standings)
+  await page.setViewportSize({ width: 375, height: 812 })
+  assert.equal(await page.locator(".pending").count(), 1)
+  assert.deepEqual(await scores.allTextContents(), standings)
+  assert.ok(await page.locator(".play-button").isEnabled())
 })

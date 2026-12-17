@@ -96,3 +96,27 @@ export const CELL_VARIANTS = {
   center: "bg-[#9e5249] text-[#ffc074]",
 } as const satisfies Record<CellType, string>
 export type CellVariant = (typeof CELL_VARIANTS)[CellType]
+
+// Keep Tab entry near the last focused square without moving focus from the rack.
+export function boardEntryIndex(
+  active: number,
+  empty: (index: number) => boolean
+): number | undefined {
+  if (empty(active)) return active
+  const row = Math.floor(active / BOARD_SIZE)
+  const col = active % BOARD_SIZE
+  if (col < BOARD_SIZE - 1 && empty(active + 1)) return active + 1
+
+  let nearest: number | undefined
+  let bestDistance = Infinity
+  for (let i = 0; i < BOARD_SIZE ** 2; i++) {
+    const distance =
+      Math.abs(Math.floor(i / BOARD_SIZE) - row) +
+      Math.abs((i % BOARD_SIZE) - col)
+    if (distance < bestDistance && empty(i)) {
+      nearest = i
+      bestDistance = distance
+    }
+  }
+  return nearest
+}

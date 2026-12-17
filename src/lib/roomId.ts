@@ -17,5 +17,7 @@ export function parseRoomPaste(text: string, origin: string) {
   const prefix = `${origin}/room/`
   const fromLink = value.startsWith(prefix)
   const code = fromLink ? value.slice(prefix.length) : value
-  return roomCode.test(code) ? { code: code.toUpperCase(), fromLink } : null
+  if (!roomCode.test(code)) return null
+  // Invite URLs identify a case-sensitive room; only manual codes are normalized.
+  return { code: fromLink ? code : code.toUpperCase(), fromLink }
 }

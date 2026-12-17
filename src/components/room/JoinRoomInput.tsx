@@ -12,8 +12,12 @@ import { parseRoomPaste, ROOM_CODE_LENGTH } from "@/lib/roomId"
 export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslation("room")
   const [code, setCode] = useState("")
-  const [fromLink, setFromLink] = useState(false)
+  const [inviteRoomId, setInviteRoomId] = useState<string | null>(null)
   const joinRoom = useJoinRoom()
+  const submit = () => {
+    if (!disabled && code.length === ROOM_CODE_LENGTH)
+      joinRoom(inviteRoomId ?? code)
+  }
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor="room-code">{t("labels.roomCode")}</label>
@@ -31,23 +35,18 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
           event.stopPropagation()
           const result = parseRoomPaste(text, window.location.origin)
           if (!result) return
-          setCode(result.code)
-          setFromLink(result.fromLink)
+          setCode(result.code.toUpperCase())
+          setInviteRoomId(result.fromLink ? result.code : null)
         }}
         onChange={(v) => {
-          setFromLink(false)
+          setInviteRoomId(null)
           setCode(v.toUpperCase())
         }}
         pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
         inputMode="text"
         containerClassName="w-full"
         onKeyDown={(e) => {
-          if (
-            e.key === "Enter" &&
-            !disabled &&
-            code.length === ROOM_CODE_LENGTH
-          )
-            joinRoom(code)
+          if (e.key === "Enter") submit()
         }}
       >
         <InputOTPGroup className="otp-group">
@@ -57,12 +56,12 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
         </InputOTPGroup>
       </InputOTP>
       <p id="room-code-help" className="card-helper" role="status">
-        {t(fromLink ? "labels.inviteFilled" : "labels.roomCodeHelp")}
+        {t(inviteRoomId ? "labels.inviteFilled" : "labels.roomCodeHelp")}
       </p>
       <Button
         className="card-secondary"
         disabled={disabled || code.length !== ROOM_CODE_LENGTH}
-        onClick={() => joinRoom(code)}
+        onClick={submit}
       >
         {t("actions.joinRoom")}
       </Button>

@@ -15,7 +15,7 @@ export default function PlayerItem({
   return (
     <div className="seat-row" style={{ opacity: player.connected ? 1 : 0.5 }}>
       <Pawn index={index} />
-      <span className="min-w-0 truncate">{player.name}</span>
+      <span className="min-w-0 leading-tight wrap-anywhere">{player.name}</span>
       {isMe && <span className="you-pill">{t("labels.you")}</span>}
       <span
         className={`status-chip ${player.ready && player.connected ? "ready" : ""}`}
