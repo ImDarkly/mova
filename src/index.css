@@ -823,6 +823,16 @@ button:disabled {
   color: #d8b9a8;
   flex-shrink: 0;
 }
+.winner-card {
+  background: #f6ead8;
+  color: #3a1f28;
+  padding: 12px 6px;
+  border-radius: 12px;
+  box-shadow: 0 4px 0 #c7ac88;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
 .winner-row {
   background: rgba(255, 192, 116, 0.18);
   border-color: rgba(255, 192, 116, 0.55);
@@ -923,5 +933,48 @@ button:disabled {
 @media (min-width: 1024px) {
   .board-space {
     align-items: center;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .room-layout:has(.game-layout) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(288px, 48%);
+    grid-template-rows: auto auto 1fr;
+    gap: 8px 12px;
+    padding-block: max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-bottom));
+  }
+  .game-layout,
+  .game-main {
+    display: contents;
+  }
+  .board-space {
+    grid-area: 1 / 1 / 4 / 2;
+    align-items: center;
+  }
+  .game-dock,
+  .game-controls {
+    gap: 8px;
+  }
+  .player-score {
+    gap: 2px;
+    padding: 4px;
+  }
+  .game-status {
+    min-height: 0;
+    overflow-wrap: anywhere;
+  }
+  .rack-stand {
+    gap: 4px;
+    padding: 4px;
+  }
+  .rack-slots {
+    gap: 2px;
+  }
+  .rack-slot {
+    width: clamp(26px, 4.5vw, 36px);
+    height: auto;
+    aspect-ratio: 1;
   }
 }
