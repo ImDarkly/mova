@@ -885,6 +885,11 @@ test("landscape phones keep all squares playable and retain drafts on rotation",
       { ...players[1], id: "fourth", name: "Sam" },
     ],
   })
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: myId,
+    scores: { [myId]: 18, [friendId]: 25, third: 11, fourth: 8 },
+  })
   const cells = page.locator(".board-cell")
   const scores = page.locator(".player-points")
   assert.equal(await scores.count(), 4)
@@ -951,7 +956,8 @@ test("landscape phones keep all squares playable and retain drafts on rotation",
   await page.keyboard.press("ArrowRight")
   assert.equal(await page.locator(":focus").getAttribute("data-col"), "1")
   await cells.nth(112).click()
-  const standings = await scores.allTextContents()
+  const standings = ["18", "25", "11", "8"]
+  assert.deepEqual(await scores.allTextContents(), standings)
   await page.setViewportSize({ width: 375, height: 812 })
   assert.equal(await page.locator(".pending").count(), 1)
   assert.deepEqual(await scores.allTextContents(), standings)
