@@ -81,6 +81,7 @@
   },
   "status": {
     "yourTurn": "Your turn.",
+    "selected": "Your turn · {{letter}} selected",
     "tap": "Tap a tile, then a square.",
     "tapOrDrag": "Tap a tile, then a square, or drag it.",
     "ready": "Press Play word when ready.",
@@ -90,6 +91,9 @@
   },
   "skip": {
     "title": "Skip your turn?",
+    "pending": "Skipping turn…",
+    "delayed": "Still waiting for the server. Reload to check whose turn it is.",
+    "reload": "Reload game",
     "description": "Your placed tiles go back to your rack.",
     "cancel": "Keep playing"
   },
