@@ -20,7 +20,7 @@ export default function RoomHeader({
       <div
         className={`flex w-full items-center justify-between gap-2 ${gameActions ? "lg:ml-auto lg:w-auto" : ""}`}
       >
-        <RoomIdDisplay roomId={roomId} />
+        <RoomIdDisplay roomId={roomId} rejoin={Boolean(gameActions)} />
         {gameActions ? (
           <>
             <div className="hidden lg:block">

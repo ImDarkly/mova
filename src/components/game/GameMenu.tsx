@@ -16,7 +16,7 @@ export default function GameMenu({
 }) {
   const { t } = useTranslation("game")
   const { t: room } = useTranslation("room")
-  const copy = useCopyRoomLink()
+  const copy = useCopyRoomLink(true)
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -40,7 +40,12 @@ export default function GameMenu({
             </Menu.Item>
             <Menu.Item onClick={() => copy(roomId)}>
               <Copy />
-              {room("actions.copyInvite")}
+              <span>
+                {room("actions.copyRejoin")}
+                <small className="block text-xs opacity-80">
+                  {room("labels.rejoinOnly")}
+                </small>
+              </span>
             </Menu.Item>
             <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item className="text-destructive" onClick={onLeave}>
