@@ -71,6 +71,10 @@ function GameTurn({
   const [submission, setSubmission] = useState<{
     error: typeof lastError
   } | null>(null)
+  const [returned, setReturned] = useState<{
+    draft: typeof assignments
+    board: typeof boardTiles
+  } | null>(null)
   const [skipOpen, setSkipOpen] = useState(false)
   const submitting = submission !== null && submission.error === lastError
   const disabled = !isMyTurn || submitting || skipState !== "idle"
@@ -87,13 +91,25 @@ function GameTurn({
     return () => window.removeEventListener("keydown", clear)
   }, [])
   const clear = () => {
+    setReturned(null)
     returnAll()
     setSelected(null)
   }
   const place = (index: number, row: number, col: number) => {
     if (disabled || isOccupied(row, col) || boardTiles[`${row},${col}`]) return
+    setReturned(null)
     assignTile(index, { row, col })
     setSelected(null)
+  }
+  // The turn key resets rack changes. Board updates can arrive independently.
+  const canUndo = returned && returned.board === boardTiles && !disabled
+  const undoReturn = () => {
+    if (!canUndo) return
+    for (const [index, position] of Object.entries(returned.draft)) {
+      if (position) assignTile(Number(index), position)
+    }
+    setSelected(null)
+    setReturned(null)
   }
   const dragStart = (event: DragStartEvent) => {
     if (disabled) return
@@ -189,6 +205,15 @@ function GameTurn({
                   <strong key={selected}>
                     {t("status.selected", { letter: selectedTile.letter })}
                   </strong>
+                ) : canUndo ? (
+                  <>
+                    {t("status.returned", {
+                      count: Object.keys(returned.draft).length,
+                    })}
+                    <Button className="ml-2" size="sm" onClick={undoReturn}>
+                      {t("actions.undo")}
+                    </Button>
+                  </>
                 ) : isMyTurn ? (
                   <>
                     <strong>{t("status.yourTurn")}</strong>{" "}
@@ -225,7 +250,11 @@ function GameTurn({
                   disabled={disabled}
                   selected={selected}
                   onSelect={(i) => setSelected(selected === i ? null : i)}
-                  onReturnAll={clear}
+                  onReturnAll={() => {
+                    returnAll()
+                    setSelected(null)
+                    setReturned({ draft: assignments, board: boardTiles })
+                  }}
                   hasPlacements={hasPlacements}
                 />
                 {skipState === "delayed" ? (

@@ -72,6 +72,7 @@
     "disconnected": "Disconnected"
   },
   "actions": {
+    "undo": "Undo",
     "returnAll": "Return tiles to rack",
     "play": "Play word",
     "playing": "Playing…",
@@ -80,6 +81,8 @@
     "leave": "Leave game…"
   },
   "status": {
+    "returned_one": "1 tile returned to rack",
+    "returned_other": "{{count}} tiles returned to rack",
     "yourTurn": "Your turn.",
     "selected": "Your turn · {{letter}} selected",
     "tap": "Tap a tile, then a square.",
