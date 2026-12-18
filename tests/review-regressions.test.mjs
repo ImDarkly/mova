@@ -391,3 +391,46 @@ test("ties keep shared ranks and a solo win has no empty standings", async (t) =
   await page.getByText("1 point", { exact: true }).waitFor()
   assert.equal(await page.locator(".piece-card").count(), 0)
 })
+
+test("bulk return restores exact duplicate slots once and expires on board change", async (t) => {
+  const { page, emit } = await openGame(t)
+  await emit({ type: "RACK_STATE", tiles: [...tiles.slice(0, 6), tiles[0]] })
+  const slots = page.locator(".rack-slot")
+  const cells = page.locator(".board-cell")
+  const undo = page.getByRole("button", { name: "Undo", exact: true })
+  const bulk = page.locator(".rack-return")
+  const place = async (index, cell) => {
+    await slots.nth(index).locator("button").click()
+    await cells.nth(cell).click()
+  }
+  await place(6, 112)
+  await place(1, 113)
+  await bulk.click()
+  await page.getByText("2 tiles returned to rack").waitFor()
+  assert.equal(await slots.locator("button").count(), 7)
+  await undo.press("Enter")
+  assert.equal(await undo.count(), 0)
+  assert.equal(await slots.nth(0).locator("button").count(), 1)
+  assert.equal(await slots.nth(6).locator(".empty-slot").count(), 1)
+  for (const [cell, letter] of [
+    [112, "S"],
+    [113, "O"],
+  ]) {
+    assert.equal(
+      await page
+        .locator(".board-square")
+        .nth(cell)
+        .locator(".pending .tile-letter")
+        .textContent(),
+      letter
+    )
+  }
+  assert.ok(await page.locator(".play-button").isEnabled())
+  await bulk.click()
+  await place(0, 112)
+  assert.equal(await undo.count(), 0)
+  await bulk.click()
+  await page.getByText("1 tile returned to rack").waitFor()
+  await emit({ type: "BOARD_STATE", board: { "7,7": tiles[1] } })
+  assert.equal(await undo.count(), 0)
+})
