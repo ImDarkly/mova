@@ -9,14 +9,20 @@
     "joinRoom": "Join room",
     "leaveRoom": "Leave",
     "copyRoomLink": "Copy link",
+    "copyRejoin": "Copy rejoin link",
+    "copyRejoinForRoom": "{{room}} {{roomId}} — Copy rejoin link",
     "copyInvite": "Copy invite link",
     "imReady": "I'm ready",
     "copyInviteForRoom": "{{room}} {{roomId}} — Copy invite link"
   },
   "labels": {
+    "rejoinOnly": "Only current players can return.",
     "you": "You",
     "room": "Room",
-    "roomCode": "Room code",
+    "joinInvite": "Join room {{roomId}}",
+    "roomCode": "Room code or invite link",
+    "roomCodeHelp": "Type six characters or paste a Mova invite link.",
+    "inviteFilled": "Code filled from invite link. Join when you’re ready.",
     "gather": "Gather at the table",
     "emptySeat": "Empty seat",
     "full": "Room full · {{occupied}} of {{total}}",
@@ -47,6 +53,10 @@
   },
   "status": {
     "success": {
+      "copyRejoin": {
+        "title": "Rejoin link copied",
+        "description": "Open it in the same browser profile you played in."
+      },
       "copyRoomLink": {
         "title": "Link copied",
         "description": "Share it with your friend"

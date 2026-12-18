@@ -4,5 +4,9 @@
   "tagline": "Word tiles with friends. Share a link, no account needed.",
   "namePlaceholder": "e.g. Emily",
   "nameHelper": "Your friends will see this name.",
+  "forgetName": "Forget name",
+  "forgotten": "Saved name removed.",
+  "undo": "Undo",
+  "storageError": "Couldn’t update the saved name. Try again.",
   "orJoin": "or join a friend"
 }

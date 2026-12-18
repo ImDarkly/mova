@@ -8,11 +8,16 @@ import {
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { REGEXP_ONLY_DIGITS_AND_CHARS } from "input-otp"
-import { ROOM_CODE_LENGTH } from "@/lib/roomId"
+import { parseRoomPaste, ROOM_CODE_LENGTH } from "@/lib/roomId"
 export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslation("room")
   const [code, setCode] = useState("")
+  const [inviteRoomId, setInviteRoomId] = useState<string | null>(null)
   const joinRoom = useJoinRoom()
+  const submit = () => {
+    if (!disabled && code.length === ROOM_CODE_LENGTH)
+      joinRoom(inviteRoomId ?? code)
+  }
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor="room-code">{t("labels.roomCode")}</label>
@@ -20,17 +25,28 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
         id="room-code"
         maxLength={ROOM_CODE_LENGTH}
         value={code}
-        onChange={(v) => setCode(v.toUpperCase())}
+        aria-describedby="room-code-help"
+        onPasteCapture={(event) => {
+          const text = event.clipboardData.getData("text/plain")
+          // Preserve native editing when pasting part of a code.
+          if (/^[a-zA-Z0-9]+$/.test(text) && text.length < ROOM_CODE_LENGTH)
+            return
+          event.preventDefault()
+          event.stopPropagation()
+          const result = parseRoomPaste(text, window.location.origin)
+          if (!result) return
+          setCode(result.code.toUpperCase())
+          setInviteRoomId(result.fromLink ? result.code : null)
+        }}
+        onChange={(v) => {
+          setInviteRoomId(null)
+          setCode(v.toUpperCase())
+        }}
         pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
         inputMode="text"
         containerClassName="w-full"
         onKeyDown={(e) => {
-          if (
-            e.key === "Enter" &&
-            !disabled &&
-            code.length === ROOM_CODE_LENGTH
-          )
-            joinRoom(code)
+          if (e.key === "Enter") submit()
         }}
       >
         <InputOTPGroup className="otp-group">
@@ -39,10 +55,13 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
           ))}
         </InputOTPGroup>
       </InputOTP>
+      <p id="room-code-help" className="card-helper" role="status">
+        {t(inviteRoomId ? "labels.inviteFilled" : "labels.roomCodeHelp")}
+      </p>
       <Button
         className="card-secondary"
         disabled={disabled || code.length !== ROOM_CODE_LENGTH}
-        onClick={() => joinRoom(code)}
+        onClick={submit}
       >
         {t("actions.joinRoom")}
       </Button>
