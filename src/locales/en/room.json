@@ -1,4 +1,9 @@
 {
+  "duplicate": {
+    "title": "Already in this room",
+    "description": "Room {{roomId}} is open in another tab. Close that tab, then try again here.",
+    "retry": "Try again"
+  },
   "actions": {
     "createRoom": "Create a room",
     "joinRoom": "Join room",
