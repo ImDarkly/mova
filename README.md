@@ -177,3 +177,7 @@ The workflow is scheduled for midnight Lisbon time every night using `0 0 * * *`
 | `AFK_WORKER_IMAGE` | `mova-afk-worker` | Docker image used by the scanner and build worker |
 | `AFK_ARTIFACT_URL` | Workflow run URL in Actions | URL where reviewers access screenshots and recordings |
 | `AFK_OUTPUT_DIR` | `afk-output/` | Run log and media output directory |
+
+### One lobby tab per player
+
+In browsers with Web Locks, the first tab keeps its lobby connection. To switch tabs, close the original tab and choose **Try again** in the second one. The lock is specific to this browser profile, player and room. When Web Locks are unavailable or denied, joining still works. Keep only one lobby tab open in that case, since closing a duplicate can disconnect your seat.
