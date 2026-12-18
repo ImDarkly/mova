@@ -77,6 +77,14 @@ function isEditableTarget(target: EventTarget | null) {
   return false
 }
 
+function persistTheme(key: string, theme: Theme) {
+  try {
+    localStorage.setItem(key, theme)
+  } catch {
+    // Theme changes still work in this tab when storage is blocked.
+  }
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "system",
@@ -85,17 +93,17 @@ export function ThemeProvider({
   ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
+    try {
+      const storedTheme = localStorage.getItem(storageKey)
+      return isTheme(storedTheme) ? storedTheme : defaultTheme
+    } catch {
+      return defaultTheme
     }
-
-    return defaultTheme
   })
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
-      localStorage.setItem(storageKey, nextTheme)
+      persistTheme(storageKey, nextTheme)
       setThemeState(nextTheme)
     },
     [storageKey]
@@ -167,7 +175,7 @@ export function ThemeProvider({
                 ? "light"
                 : "dark"
 
-        localStorage.setItem(storageKey, nextTheme)
+        persistTheme(storageKey, nextTheme)
         return nextTheme
       })
     }
@@ -181,11 +189,10 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.storageArea !== localStorage) {
-        return
-      }
-
-      if (event.key !== storageKey) {
+      if (event.key !== storageKey) return
+      try {
+        if (event.storageArea !== localStorage) return
+      } catch {
         return
       }
 
