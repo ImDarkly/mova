@@ -50,6 +50,8 @@ function GameTurn({
     players,
     currentTurn,
     isMyTurn,
+    skipState,
+    skipTurn,
     boardTiles,
     send,
     scores,
@@ -69,9 +71,13 @@ function GameTurn({
   const [submission, setSubmission] = useState<{
     error: typeof lastError
   } | null>(null)
+  const [returned, setReturned] = useState<{
+    draft: typeof assignments
+    board: typeof boardTiles
+  } | null>(null)
   const [skipOpen, setSkipOpen] = useState(false)
   const submitting = submission !== null && submission.error === lastError
-  const disabled = !isMyTurn || submitting
+  const disabled = !isMyTurn || submitting || skipState !== "idle"
   const hasPlacements = Object.keys(assignments).length > 0
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -85,13 +91,25 @@ function GameTurn({
     return () => window.removeEventListener("keydown", clear)
   }, [])
   const clear = () => {
+    setReturned(null)
     returnAll()
     setSelected(null)
   }
   const place = (index: number, row: number, col: number) => {
     if (disabled || isOccupied(row, col) || boardTiles[`${row},${col}`]) return
+    setReturned(null)
     assignTile(index, { row, col })
     setSelected(null)
+  }
+  // The turn key resets rack changes. Board updates can arrive independently.
+  const canUndo = returned && returned.board === boardTiles && !disabled
+  const undoReturn = () => {
+    if (!canUndo) return
+    for (const [index, position] of Object.entries(returned.draft)) {
+      if (position) assignTile(Number(index), position)
+    }
+    setSelected(null)
+    setReturned(null)
   }
   const dragStart = (event: DragStartEvent) => {
     if (disabled) return
@@ -133,16 +151,9 @@ function GameTurn({
   }
   const skip = () => {
     setSkipOpen(false)
-    if (disabled) return
-    try {
-      send({ type: "SKIP_TURN" })
-      clear()
-    } catch {
-      toast.error(t("errors.skip.failed.title"), {
-        description: t("errors.skip.failed.description"),
-      })
-    }
+    if (!disabled && skipTurn()) clear()
   }
+  const selectedTile = selected === null ? null : rack[selected]
   const turnName = players.find((p) => p.id === currentTurn)?.name ?? ""
   return (
     <DndContext
@@ -184,8 +195,25 @@ function GameTurn({
             </div>
             <div className="game-dock">
               <p className="game-status" aria-live="polite" aria-atomic="true">
-                {submitting ? (
+                {skipState === "delayed" ? (
+                  t("skip.delayed")
+                ) : skipState === "pending" ? (
+                  t("skip.pending")
+                ) : submitting ? (
                   t("status.checking")
+                ) : isMyTurn && selectedTile ? (
+                  <strong key={selected}>
+                    {t("status.selected", { letter: selectedTile.letter })}
+                  </strong>
+                ) : canUndo ? (
+                  <>
+                    {t("status.returned", {
+                      count: Object.keys(returned.draft).length,
+                    })}
+                    <Button className="ml-2" size="sm" onClick={undoReturn}>
+                      {t("actions.undo")}
+                    </Button>
+                  </>
                 ) : isMyTurn ? (
                   <>
                     <strong>{t("status.yourTurn")}</strong>{" "}
@@ -222,10 +250,21 @@ function GameTurn({
                   disabled={disabled}
                   selected={selected}
                   onSelect={(i) => setSelected(selected === i ? null : i)}
-                  onReturnAll={clear}
+                  onReturnAll={() => {
+                    returnAll()
+                    setSelected(null)
+                    setReturned({ draft: assignments, board: boardTiles })
+                  }}
                   hasPlacements={hasPlacements}
                 />
-                {isMyTurn ? (
+                {skipState === "delayed" ? (
+                  <Button
+                    className="play-button"
+                    onClick={() => window.location.reload()}
+                  >
+                    {t("skip.reload")}
+                  </Button>
+                ) : isMyTurn ? (
                   <Button
                     className="play-button"
                     disabled={disabled || !hasPlacements}
@@ -256,7 +295,7 @@ function GameTurn({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("skip.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={skip}>
+            <AlertDialogAction disabled={disabled} onClick={skip}>
               {t("actions.skip")}
             </AlertDialogAction>
           </AlertDialogFooter>

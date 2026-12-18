@@ -3,7 +3,7 @@ import type { TileType } from "@/types/game"
 import type { ServerMessage } from "@/types/messages"
 import type { Player } from "@/types/room"
 import usePartySocket from "partysocket/react"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -26,6 +26,24 @@ export function useGameSession(roomId: string) {
   } | null>(null)
   const [lastError, setLastError] = useState<ServerMessage | null>(null)
 
+  // Rack snapshots remount GameTurn. Keep a pending pass with the session.
+  const skipping = useRef(false)
+  const [skipState, setSkipState] = useState<"idle" | "pending" | "delayed">(
+    "idle"
+  )
+  const finishSkip = () => {
+    skipping.current = false
+    setSkipState("idle")
+  }
+
+  useEffect(() => {
+    if (skipState !== "pending") return
+    const timeout = window.setTimeout(() => {
+      if (skipping.current) setSkipState("delayed")
+    }, 10_000)
+    return () => window.clearTimeout(timeout)
+  }, [skipState])
+
   const socket = usePartySocket({
     host:
       import.meta.env.VITE_PARTYKIT_HOST ?? `${window.location.hostname}:1999`,
@@ -44,6 +62,7 @@ export function useGameSession(roomId: string) {
             setRackRevision((revision) => revision + 1)
             break
           case "TURN_CHANGE":
+            finishSkip()
             setCurrentTurn(msg.currentTurn)
             setScores(msg.scores)
             break
@@ -77,6 +96,7 @@ export function useGameSession(roomId: string) {
             break
           }
           case "GAME_OVER":
+            finishSkip()
             setGameOver({ winnerIds: msg.winnerIds, scores: msg.scores })
             break
         }
@@ -106,6 +126,24 @@ export function useGameSession(roomId: string) {
     [socket]
   )
 
+  const skipTurn = () => {
+    if (skipping.current) return false
+    skipping.current = true
+    try {
+      if (socket.readyState !== WebSocket.OPEN)
+        throw new Error("Socket unavailable")
+      send({ type: "SKIP_TURN" })
+      setSkipState("pending")
+      return true
+    } catch {
+      finishSkip()
+      toast.error(t("errors.skip.failed.title"), {
+        description: t("errors.skip.failed.description"),
+      })
+      return false
+    }
+  }
+
   const isMyTurn = currentTurn === myId
 
   return {
@@ -114,6 +152,8 @@ export function useGameSession(roomId: string) {
     players,
     currentTurn,
     isMyTurn,
+    skipTurn,
+    skipState,
     boardTiles,
     send,
     scores,
