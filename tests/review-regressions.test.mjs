@@ -875,6 +875,40 @@ test("ties keep shared ranks and a solo win has no empty standings", async (t) =
   assert.equal(await page.locator(".piece-card").count(), 0)
 })
 
+test("game links explain rejoining and confirm only successful copies", async (t) => {
+  const { page } = await openGame(t)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const header = page.getByRole("button", {
+    name: "Room ABC123 — Copy rejoin link",
+  })
+  await header.waitFor()
+  await page.getByRole("button", { name: "More" }).click()
+  const menu = page.getByRole("menuitem", { name: /Copy rejoin link/ })
+  assert.match(await menu.innerText(), /Only current players can return/)
+  for (const control of [menu, header]) {
+    if (control === header)
+      await page.setViewportSize({ width: 1280, height: 800 })
+    await page.evaluate(() => navigator.clipboard.writeText("reset"))
+    await control.click()
+    const success = page.getByText("Rejoin link copied", { exact: true })
+    await success.waitFor()
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      origin + "/room/ABC123"
+    )
+    await page.getByText(/same browser profile/).waitFor()
+    await success.waitFor({ state: "detached" })
+  }
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw new Error("denied")
+    }
+  })
+  await header.click()
+  await page.getByText("Could not copy link").waitFor()
+  assert.equal(await page.getByText("Rejoin link copied").count(), 0)
+})
+
 test("bulk return restores exact duplicate slots once and expires on board change", async (t) => {
   const { page, emit } = await openGame(t)
   await emit({ type: "RACK_STATE", tiles: [...tiles.slice(0, 6), tiles[0]] })

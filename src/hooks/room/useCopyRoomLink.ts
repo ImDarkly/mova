@@ -1,15 +1,16 @@
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-export const useCopyRoomLink = () => {
+export const useCopyRoomLink = (rejoin = false) => {
   const { t } = useTranslation("room")
 
-  return (roomId: string) => {
+  return async (roomId: string) => {
     const url = `${window.location.origin}/room/${roomId}`
     try {
-      navigator.clipboard.writeText(url)
-      toast.success(t("status.success.copyRoomLink.title"), {
-        description: t("status.success.copyRoomLink.description"),
+      await navigator.clipboard.writeText(url)
+      const action = rejoin ? "copyRejoin" : "copyRoomLink"
+      toast.success(t(`status.success.${action}.title`), {
+        description: t(`status.success.${action}.description`),
       })
     } catch {
       toast.error(t("errors.clipboard.copyRoomLink.title"), {
