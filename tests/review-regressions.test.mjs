@@ -875,6 +875,63 @@ test("ties keep shared ranks and a solo win has no empty standings", async (t) =
   assert.equal(await page.locator(".piece-card").count(), 0)
 })
 
+test("duplicate lobby waits for the original tab before opening a socket", async (t) => {
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  await context.addInitScript(
+    (id) => localStorage.setItem("clientId", id),
+    myId
+  )
+  let connections = 0
+  await context.routeWebSocket("**/parties/**", (socket) => {
+    connections++
+    socket.send(JSON.stringify({ type: "ROOM_STATE", players }))
+  })
+  const url = origin + "/room/ABC123"
+  const first = await context.newPage()
+  const seated = (page) => page.getByText("Emily", { exact: true }).waitFor()
+  await first.goto(url)
+  const name = first.getByLabel("Your name")
+  await name.waitFor()
+  assert.equal(connections, 0)
+  await name.fill("Emily")
+  await first.getByRole("button", { name: "Join room", exact: true }).click()
+  await seated(first)
+  await first.reload()
+  await seated(first)
+  const other = await context.newPage()
+  await other.goto(origin + "/room/DEF456")
+  await seated(other)
+  const duplicate = await context.newPage()
+  const initial = connections
+  await duplicate.goto(url)
+  await duplicate.getByText(/Room ABC123 is open/).waitFor()
+  const retry = duplicate.getByRole("button", { name: "Try again" })
+  await retry.click()
+  await retry.click()
+  await duplicate.waitForTimeout(250)
+  assert.equal(connections, initial)
+  await first.close()
+  await retry.click()
+  await seated(duplicate)
+  assert.equal(connections, initial + 1)
+})
+
+test("an unavailable lock manager still allows joining a lobby", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.context().close())
+  await page.addInitScript((id) => {
+    Object.defineProperty(navigator, "locks", { value: undefined })
+    localStorage.setItem("clientId", id)
+    localStorage.setItem("playerName", "Emily")
+  }, myId)
+  await page.routeWebSocket("**/parties/**", (socket) => {
+    socket.send(JSON.stringify({ type: "ROOM_STATE", players }))
+  })
+  await page.goto(origin + "/room/ABC123")
+  await page.getByText("Emily", { exact: true }).waitFor()
+})
+
 test("game links explain rejoining and confirm only successful copies", async (t) => {
   const { page } = await openGame(t)
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
