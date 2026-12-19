@@ -749,7 +749,7 @@ button:disabled {
   max-width: 100%;
   text-align: center;
 }
-.self-marker {
+.self-name {
   display: none;
 }
 .playing-label {
@@ -884,6 +884,9 @@ button:disabled {
   .player-name {
     text-align: left;
     flex: 1;
+  }
+  .self-name {
+    display: block;
   }
   .self-marker {
     display: inline;

@@ -1172,3 +1172,55 @@ test("landscape phones keep all squares playable and retain drafts on rotation",
   assert.deepEqual(await scores.allTextContents(), standings)
   assert.ok(await page.locator(".play-button").isEnabled())
 })
+
+test("compact scores identify the local seat by ID across turns and rotation", async (t) => {
+  const { page, emit } = await openGame(t, friendId)
+  const cards = page.locator(".player-score")
+  const names = cards.locator(".player-name")
+  assert.equal(await names.first().innerText(), "You")
+
+  await emit({
+    type: "ROOM_STATE",
+    players: [
+      { ...players[1], name: "Mia" },
+      { ...players[1], id: "other", name: "Alex" },
+      { ...players[0], name: "Alex" },
+      { ...players[1], id: "leo", name: "Leo", connected: false },
+    ],
+  })
+  const scores = { [friendId]: 7, other: 12, [myId]: 28, leo: 9 }
+  await emit({ type: "TURN_CHANGE", currentTurn: friendId, scores })
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme })
+    for (const [width, height] of [
+      [320, 640],
+      [390, 844],
+      [667, 375],
+      [1023, 780],
+    ]) {
+      await page.setViewportSize({ width, height })
+      assert.equal(await names.nth(1).innerText(), "Alex")
+      assert.equal(await names.nth(2).innerText(), "You")
+      assert.deepEqual(await cards.locator(".player-points").allInnerTexts(), [
+        "7",
+        "12",
+        "28",
+        "9",
+      ])
+      assert.doesNotMatch(await cards.nth(2).ariaSnapshot(), /Alex/)
+      assert.match(await cards.last().ariaSnapshot(), /Disconnected/i)
+    }
+  }
+  await emit({ type: "TURN_CHANGE", currentTurn: myId, scores })
+  assert.equal(await cards.nth(2).getAttribute("aria-current"), "step")
+  assert.equal(await names.nth(2).innerText(), "You")
+  await page.setViewportSize({ width: 1024, height: 780 })
+  assert.match(await names.nth(2).innerText(), /Alex\s+You/)
+  assert.equal(
+    (await page.locator(".players-list").ariaSnapshot()).match(/\bYou\b/g)
+      ?.length,
+    1
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.equal(await names.nth(2).innerText(), "You")
+})
