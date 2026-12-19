@@ -24,7 +24,7 @@ export default function ScoreBoardItem({
       <Pawn index={index} />
       <div className="player-name">
         <span
-          className="block truncate"
+          className={isMe ? "self-name truncate" : "block truncate"}
           style={{ opacity: player.connected ? 1 : 0.5 }}
         >
           {player.name}
