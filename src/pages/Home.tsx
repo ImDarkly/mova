@@ -73,7 +73,7 @@ export default function Home() {
           <TitleTiles word="MOVA" />
           <p className="page-copy">{t("tagline")}</p>
         </header>
-        <section className="piece-card">
+        <JoinRoomInput needsName={!name.trim()}>
           <div>
             <label htmlFor="player-name">{t("nameInput")}</label>
             <input
@@ -110,8 +110,7 @@ export default function Home() {
           </div>
           <CreateRoomButton disabled={!name.trim()} />
           <div className="card-divider">{t("orJoin")}</div>
-          <JoinRoomInput disabled={!name.trim()} />
-        </section>
+        </JoinRoomInput>
       </div>
       <div className="loose-tiles" aria-hidden="true">
         {["W", "R", "D"].map((l) => (
