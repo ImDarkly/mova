@@ -637,6 +637,67 @@ test("rack selection takes priority over play hints until cleared or replaced", 
   assert.match(await status.innerText(), /Tap a tile/)
 })
 
+test("another tab's saved name survives Undo even before notification", async (t) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 720 },
+  })
+  t.after(() => context.close())
+  const a = await context.newPage()
+  const b = await context.newPage()
+  await Promise.all([a.goto(origin), b.goto(origin)])
+  const field = a.getByLabel("Your name")
+  const forget = a.getByRole("button", { name: "Forget name" })
+  const undo = a.getByRole("button", { name: "Undo" })
+  await field.fill("Mia")
+  await forget.click()
+  await b.evaluate(() => localStorage.setItem("unrelated", "ok"))
+  await undo.waitFor()
+  await b.getByLabel("Your name").fill("Sam")
+  await a.getByText("Name updated in another tab.").waitFor()
+  assert.equal(await field.inputValue(), "Sam")
+  assert.equal(await undo.count(), 0)
+  await a.reload()
+  assert.equal(await field.inputValue(), "Sam")
+  await forget.click()
+  await undo.press("Enter")
+  assert.equal(await field.inputValue(), "Sam")
+  await a.evaluate(() =>
+    window.addEventListener(
+      "storage",
+      (e) => e.stopImmediatePropagation(),
+      true
+    )
+  )
+  await forget.click()
+  await b.getByLabel("Your name").fill("Alex")
+  await undo.click()
+  assert.equal(await field.inputValue(), "Alex")
+  assert.equal(
+    await b.evaluate(() => localStorage.getItem("playerName")),
+    "Alex"
+  )
+})
+
+test("Undo reports a failed storage read without writing", async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await page.goto(origin)
+  const field = page.getByLabel("Your name")
+  await field.fill("Mia")
+  await page.getByText("Forget name").click()
+  await page.evaluate(() => {
+    Storage.prototype.getItem = () => {
+      throw new Error("blocked")
+    }
+  })
+  await page.getByText("Undo").click()
+  await page.getByText(/Couldn’t update/).waitFor()
+  assert.equal(await field.inputValue(), "")
+  assert.equal(await page.evaluate(() => localStorage.playerName), undefined)
+  await field.fill("Alex")
+  assert.equal(await field.inputValue(), "Alex")
+})
+
 test("forgetting a name is explicit, reversible and keeps the client ID", async (t) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 720 } })
   t.after(() => page.close())

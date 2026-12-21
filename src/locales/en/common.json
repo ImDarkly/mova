@@ -6,6 +6,7 @@
   "nameHelper": "Your friends will see this name.",
   "forgetName": "Forget name",
   "forgotten": "Saved name removed.",
+  "nameReplaced": "Name updated in another tab.",
   "undo": "Undo",
   "storageError": "Couldn’t update the saved name. Try again.",
   "orJoin": "or join a friend"
