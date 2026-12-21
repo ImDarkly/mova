@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 export default function PlayerNameInput({
@@ -8,6 +9,7 @@ export default function PlayerNameInput({
   onChange: (name: string) => void
 }) {
   const { t } = useTranslation("common")
+  const [shortened, setShortened] = useState(false)
   return (
     <div>
       <label htmlFor="player-name">{t("nameInput")}</label>
@@ -17,12 +19,25 @@ export default function PlayerNameInput({
         autoComplete="nickname"
         placeholder={t("namePlaceholder")}
         value={name}
-        onChange={(event) => onChange(event.target.value)}
+        onPaste={(event) => {
+          const { value, maxLength, selectionStart, selectionEnd } =
+            event.currentTarget
+          const selected = (selectionEnd ?? 0) - (selectionStart ?? 0)
+          const pasted = event.clipboardData
+            .getData("text/plain")
+            .replace(/[\r\n]/g, "")
+          setShortened(pasted.length > maxLength - value.length + selected)
+        }}
+        onChange={(event) => {
+          if ((event.nativeEvent as InputEvent).inputType !== "insertFromPaste")
+            setShortened(false)
+          onChange(event.target.value)
+        }}
         maxLength={20}
         aria-describedby="name-helper"
       />
-      <p id="name-helper" className="card-helper">
-        {t("nameHelper")}
+      <p role="status" id="name-helper" className="card-helper">
+        {t(shortened ? "nameShortened" : "nameHelper")}
       </p>
     </div>
   )

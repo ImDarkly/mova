@@ -303,6 +303,67 @@ async function inviteBrowser(t) {
   return { page, connections }
 }
 
+test("invite warns when pasted names exceed the available selection", async (t) => {
+  const { page, connections } = await inviteBrowser(t)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.goto(origin + "/room/ABC346")
+  const input = page.getByLabel("Your name")
+  const helper = page.locator("#name-helper")
+  const paste = async (text) => {
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+    await input.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
+  }
+  const full = "Alexandra Montgomery"
+  const warning = /shortened.*20-character/
+  await paste(full + " A")
+  assert.equal(await input.inputValue(), full)
+  assert.match(await helper.innerText(), warning)
+  assert.equal(await input.getAttribute("aria-describedby"), "name-helper")
+  assert.equal(await helper.getAttribute("role"), "status")
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 720 })
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme })
+      for (const control of [
+        helper,
+        page.getByRole("button", { name: "Join room" }),
+      ]) {
+        const box = await control.boundingBox()
+        assert.ok(
+          box.x >= 0 &&
+            box.x + box.width <= width &&
+            box.y >= 0 &&
+            box.y + box.height <= 720
+        )
+      }
+    }
+  }
+  await input.selectText()
+  await paste(full + " B")
+  assert.equal(await input.inputValue(), full)
+  assert.match(await helper.innerText(), warning)
+  await input.selectText()
+  await paste(full)
+  assert.doesNotMatch(await helper.innerText(), warning)
+  await input.press("End")
+  await paste("X")
+  assert.match(await helper.innerText(), warning)
+  await input.evaluate((el) => el.setSelectionRange(18, 20))
+  await paste("xy")
+  assert.doesNotMatch(await helper.innerText(), warning)
+  await input.evaluate((el) => el.setSelectionRange(18, 20))
+  await paste("xyz")
+  assert.match(await helper.innerText(), warning)
+  await input.fill("Alex B")
+  assert.doesNotMatch(await helper.innerText(), warning)
+  assert.equal(connections.length, 0)
+  await input.press("Enter")
+  await page.getByText("Alex B", { exact: true }).waitFor()
+  assert.equal(connections.length, 1)
+  assert.equal(new URL(connections[0].url()).searchParams.get("name"), "Alex B")
+})
+
 test("an invite waits for a name before connecting and remembers it on refresh", async (t) => {
   const { page, connections } = await inviteBrowser(t)
   const url = origin + "/room/ABC346"
