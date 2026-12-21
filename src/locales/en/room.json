@@ -5,6 +5,8 @@
     "retry": "Try again"
   },
   "actions": {
+    "continue": "Continue",
+    "back": "Back",
     "createRoom": "Create a room",
     "joinRoom": "Join room",
     "leaveRoom": "Leave",

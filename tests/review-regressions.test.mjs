@@ -1009,6 +1009,62 @@ test("bulk return restores exact duplicate slots once and expires on board chang
   assert.equal(await undo.count(), 0)
 })
 
+for (const blocked of [false, true]) {
+  test(`code first asks for a name before connecting (storage blocked: ${blocked})`, async (t) => {
+    const { page, connections } = await inviteBrowser(t)
+    await page.context().grantPermissions(["clipboard-write", "clipboard-read"])
+    if (blocked)
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "localStorage", {
+          get() {
+            throw new Error("blocked")
+          },
+        })
+      })
+    await page.setViewportSize({ width: 320, height: 390 })
+    await page.goto(origin)
+    const name = page.getByLabel("Your name")
+    const code = page.getByLabel("Room code or invite link")
+    const join = page.getByRole("button", { name: "Join room", exact: true })
+    await name.fill("Sam")
+    await name.fill("  ")
+    await code.fill("ABC34")
+    assert.ok(await join.isDisabled())
+    await code.fill("ABC346")
+    await join.click()
+    const next = page.getByRole("button", { name: "Continue" })
+    await next.waitFor()
+    assert.equal(await name.inputValue(), "")
+    assert.equal(await name.getAttribute("maxlength"), "20")
+    assert.ok(await name.evaluate((el) => el === document.activeElement))
+    await name.fill("   ")
+    assert.ok(await next.isDisabled())
+    await name.press("Enter")
+    await page.getByRole("button", { name: "Back" }).click()
+    assert.equal(await code.inputValue(), "ABC346")
+    assert.equal(connections.length, 0)
+    if (!blocked) {
+      await page.evaluate(
+        (url) => navigator.clipboard.writeText(url),
+        origin + "/room/abC346"
+      )
+      await code.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
+    }
+    await code.press("Enter")
+    const room = blocked ? "ABC346" : "abC346"
+    await page.getByRole("heading", { name: "Join room " + room }).waitFor()
+    assert.equal(connections.length, 0)
+    await name.fill(" Mia ")
+    if (blocked) await next.click()
+    else await name.press("Enter")
+    await page.getByText("Mia", { exact: true }).waitFor()
+    assert.equal(connections.length, 1)
+    const url = new URL(connections[0].url())
+    assert.equal(url.pathname.split("/").at(-1), room)
+    assert.equal(url.searchParams.get("name"), "Mia")
+  })
+}
+
 test("room paste accepts only complete codes or local invite URLs", async () => {
   const { parseRoomPaste } = await server.ssrLoadModule("/src/lib/roomId.ts")
   const site = "https://mova.example"
@@ -1077,8 +1133,11 @@ for (const method of ["Enter", "click", "edit"]) {
     await paste(origin + "/room/abC346")
     await page.getByRole("status").filter({ hasText: "Code filled" }).waitFor()
     assert.equal(await field.inputValue(), "ABC346")
-    assert.ok(await join.isDisabled())
+    assert.ok(await join.isEnabled())
     await field.press("Enter")
+    await page.getByRole("heading", { name: "Join room abC346" }).waitFor()
+    assert.deepEqual(rooms, [])
+    await page.getByRole("button", { name: "Back" }).click()
     await page.getByLabel("Your name").fill("Mia")
     assert.equal(page.url(), origin + "/")
     assert.deepEqual(rooms, [])
