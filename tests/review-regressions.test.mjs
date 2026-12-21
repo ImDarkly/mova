@@ -1248,3 +1248,62 @@ test("compact scores identify the local seat by ID across turns and rotation", a
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await names.nth(2).innerText(), "You")
 })
+
+test("short landscape keeps every square and Play reachable with a draft", async (t) => {
+  const { page, emit } = await openGame(t, myId, { width: 375, height: 760 })
+  await emit({
+    type: "ROOM_STATE",
+    players: [
+      ...players,
+      { ...players[0], id: "third", name: "MIDNIGHTWORDCHAMPION" },
+      { ...players[1], id: "fourth", name: "Sam" },
+    ],
+  })
+  const slots = page.locator(".rack-slot")
+  const rack = await slots.allTextContents()
+  const squares = page.locator(".board-square")
+  await slots.first().locator("button").click()
+  await page.locator(".board-cell").nth(112).click()
+  const draft = await slots.allTextContents()
+  for (const [width, height] of [
+    [667, 375],
+    [667, 260],
+    [740, 270],
+    [844, 290],
+    [740, 360],
+    [844, 390],
+    [568, 320],
+    [667, 250],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator(".game-board").boundingBox()
+    assert.equal(await squares.count(), 225)
+    assert.ok(
+      await squares.evaluateAll((items) =>
+        items.every((el) => {
+          const r = el.getBoundingClientRect()
+          return el.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          )
+        })
+      ),
+      String(height)
+    )
+    const play = await page.locator(".play-button").boundingBox()
+    assert.ok(
+      play.height >= 44 && play.y >= 0 && play.y + play.height <= height,
+      JSON.stringify(play)
+    )
+    assert.equal(await page.locator(".player-points:visible").count(), 4)
+    assert.ok(await page.locator(".self-marker").isVisible())
+    assert.equal(await squares.nth(112).locator(".pending").count(), 1)
+    assert.deepEqual(await slots.allTextContents(), draft)
+  }
+  await slots.nth(1).locator("button").click()
+  await page.locator(".board-cell").nth(224).click()
+  assert.equal(await page.locator(".pending").count(), 2)
+  await page.locator(".rack-return").click()
+  await page.setViewportSize({ width: 375, height: 760 })
+  assert.deepEqual(await slots.allTextContents(), rack)
+  assert.equal(await page.locator(".pending").count(), 0)
+})

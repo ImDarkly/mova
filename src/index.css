@@ -981,3 +981,36 @@ button:disabled {
     aspect-ratio: 1;
   }
 }
+
+/* Leave room for the bottom row when browser chrome reduces landscape height. */
+@media (orientation: landscape) and (max-height: 300px) and (max-width: 1023px) {
+  .room-layout:has(.game-layout) {
+    row-gap: 4px;
+    padding-block: max(4px, env(safe-area-inset-top))
+      max(4px, env(safe-area-inset-bottom));
+  }
+  .game-dock,
+  .game-controls {
+    gap: 4px;
+  }
+  .players-panel {
+    padding: 2px;
+  }
+  .player-score {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 0;
+    gap: 0 4px;
+    padding: 0 4px;
+  }
+  .player-points {
+    grid-column: 1 / -1;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .play-button,
+  .wait-bar {
+    height: 44px;
+    min-height: 44px;
+  }
+}
