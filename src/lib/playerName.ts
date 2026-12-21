@@ -32,3 +32,25 @@ export function forgetPlayerName(): boolean {
     return false
   }
 }
+
+// A failed read must not be mistaken for permission to overwrite a name.
+export function pendingNameReplacement(): string | null {
+  try {
+    return localStorage.getItem(KEY)?.trim() ?? ""
+  } catch {
+    return null
+  }
+}
+
+export function onNameSaved(callback: () => void) {
+  function handle(event: StorageEvent) {
+    if (
+      event.key === KEY &&
+      event.storageArea === localStorage &&
+      event.newValue
+    )
+      callback()
+  }
+  window.addEventListener("storage", handle)
+  return () => window.removeEventListener("storage", handle)
+}

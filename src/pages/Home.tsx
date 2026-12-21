@@ -4,9 +4,11 @@ import TitleTiles from "@/components/TitleTiles"
 import {
   forgetPlayerName,
   getPlayerName,
+  pendingNameReplacement,
+  onNameSaved,
   setPlayerName,
 } from "@/lib/playerName"
-import { useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 export default function Home() {
   const { t } = useTranslation("common")
@@ -15,7 +17,30 @@ export default function Home() {
   const [removed, setRemoved] = useState("")
   const [error, setError] = useState(false)
 
+  const [replaced, setReplaced] = useState(false)
+
+  function reconcileName() {
+    const replacement = pendingNameReplacement()
+    if (replacement === null) {
+      setError(true)
+      return false
+    }
+    if (!replacement) return true
+    setSaved(replacement)
+    setName(replacement)
+    setRemoved("")
+    setError(false)
+    setReplaced(true)
+    return false
+  }
+
+  useLayoutEffect(() => {
+    if (!removed) return
+    return onNameSaved(reconcileName)
+  }, [removed])
+
   function edit(value: string) {
+    setReplaced(false)
     setName(value)
     setRemoved("")
     const trimmed = value.trim()
@@ -25,7 +50,9 @@ export default function Home() {
   }
 
   function toggleSavedName() {
+    setReplaced(false)
     if (removed) {
+      if (!reconcileName()) return
       if (!setPlayerName(removed)) return setError(true)
       setSaved(removed)
       setName(removed)
@@ -61,7 +88,13 @@ export default function Home() {
             <div className="flex items-center gap-2">
               <p id="name-helper" role="status" className="card-helper flex-1">
                 {t(
-                  error ? "storageError" : removed ? "forgotten" : "nameHelper"
+                  error
+                    ? "storageError"
+                    : removed
+                      ? "forgotten"
+                      : replaced
+                        ? "nameReplaced"
+                        : "nameHelper"
                 )}
               </p>
               {(saved || removed) && (
