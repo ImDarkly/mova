@@ -22,6 +22,7 @@
     "joinInvite": "Join room {{roomId}}",
     "roomCode": "Room code or invite link",
     "roomCodeHelp": "Type six characters or paste a Mova invite link.",
+    "pasteRejected": "Paste not accepted. The room code hasn’t changed.",
     "inviteFilled": "Code filled from invite link. Join when you’re ready.",
     "gather": "Gather at the table",
     "emptySeat": "Empty seat",

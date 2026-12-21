@@ -13,6 +13,7 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslation("room")
   const [code, setCode] = useState("")
   const [inviteRoomId, setInviteRoomId] = useState<string | null>(null)
+  const [pasteRejected, setPasteRejected] = useState(false)
   const joinRoom = useJoinRoom()
   const submit = () => {
     if (!disabled && code.length === ROOM_CODE_LENGTH)
@@ -34,11 +35,13 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
           event.preventDefault()
           event.stopPropagation()
           const result = parseRoomPaste(text, window.location.origin)
+          setPasteRejected(!result)
           if (!result) return
           setCode(result.code.toUpperCase())
           setInviteRoomId(result.fromLink ? result.code : null)
         }}
         onChange={(v) => {
+          setPasteRejected(false)
           setInviteRoomId(null)
           setCode(v.toUpperCase())
         }}
@@ -56,7 +59,13 @@ export default function JoinRoomInput({ disabled }: { disabled?: boolean }) {
         </InputOTPGroup>
       </InputOTP>
       <p id="room-code-help" className="card-helper" role="status">
-        {t(inviteRoomId ? "labels.inviteFilled" : "labels.roomCodeHelp")}
+        {t(
+          pasteRejected
+            ? "labels.pasteRejected"
+            : inviteRoomId
+              ? "labels.inviteFilled"
+              : "labels.roomCodeHelp"
+        )}
       </p>
       <Button
         className="card-secondary"

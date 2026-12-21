@@ -1054,9 +1054,26 @@ for (const method of ["Enter", "click", "edit"]) {
       await page.evaluate((value) => navigator.clipboard.writeText(value), text)
       await field.press(process.platform === "darwin" ? "Meta+v" : "Control+v")
     }
+    const help = page.locator("#room-code-help")
+    const warning = "Paste not accepted. The room code hasn’t changed."
+    await paste(origin + "/room/ABC346/extra")
+    assert.equal(await field.inputValue(), "")
+    assert.equal(await help.textContent(), warning)
+    assert.ok(await join.isDisabled())
     await field.fill("ab")
     await paste("https://other.example/room/ABC346")
     assert.equal(await field.inputValue(), "AB")
+    assert.equal(await help.textContent(), warning)
+    assert.ok(await join.isDisabled())
+    await paste(origin + "/room/XYZ479")
+    await paste("https://other.example/room/ABC346")
+    assert.equal(await help.textContent(), warning)
+    assert.equal(await field.inputValue(), "XYZ479")
+    await paste("abc346")
+    assert.match(await help.textContent(), /Type six characters/)
+    assert.equal(await field.inputValue(), "ABC346")
+    await paste("invalid!")
+    assert.equal(await help.textContent(), warning)
     await paste(origin + "/room/abC346")
     await page.getByRole("status").filter({ hasText: "Code filled" }).waitFor()
     assert.equal(await field.inputValue(), "ABC346")
@@ -1066,10 +1083,17 @@ for (const method of ["Enter", "click", "edit"]) {
     assert.equal(page.url(), origin + "/")
     assert.deepEqual(rooms, [])
 
+    await paste("https://other.example/room/XYZ479")
+    assert.equal(await help.textContent(), warning)
+    assert.equal(await field.inputValue(), "ABC346")
+    assert.ok(await join.isEnabled())
+    assert.deepEqual(rooms, [])
+
     const expected = method === "edit" ? "ABC347" : "abC346"
     if (method === "edit") {
       await field.press("End")
       await field.press("Backspace")
+      assert.match(await help.textContent(), /Type six characters/)
       await field.press("7")
       assert.equal(await field.inputValue(), expected)
     }
