@@ -1488,3 +1488,62 @@ test("short landscape keeps every square and Play reachable with a draft", async
   assert.deepEqual(await slots.allTextContents(), rack)
   assert.equal(await page.locator(".pending").count(), 0)
 })
+
+for (const guest of ["Zoë", "👩‍💻"]) {
+  test(
+    "invisible invite names wait for a visible guest " + guest,
+    async (t) => {
+      const { page, connections } = await inviteBrowser(t)
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"])
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto(origin + "/room/ABC346")
+      const input = page.getByLabel("Your name")
+      const join = page.getByRole("button", { name: "Join room" })
+      const helper = page.locator("#name-helper")
+      for (const value of ["\u200b", "\u200d", " \u2060\ufe0f "]) {
+        await input.selectText()
+        await page.evaluate(
+          (text) => navigator.clipboard.writeText(text),
+          value
+        )
+        await input.press(
+          process.platform === "darwin" ? "Meta+v" : "Control+v"
+        )
+        assert.ok(await join.isDisabled())
+        assert.equal(
+          await input.getAttribute("aria-describedby"),
+          "name-helper"
+        )
+        assert.match(await helper.innerText(), /visible character/)
+        await input.press("Enter")
+        assert.equal(
+          await page.evaluate(() => localStorage.getItem("playerName")),
+          null
+        )
+      }
+      await page.evaluate(() => localStorage.setItem("playerName", "\u200b"))
+      await page.reload()
+      await input.waitFor()
+      assert.equal(connections.length, 0)
+      await input.fill(" " + guest + " ")
+      assert.doesNotMatch(await helper.innerText(), /visible character/)
+      if (guest === "Zoë") await input.press("Enter")
+      else await join.click()
+      await page.getByText(guest, { exact: true }).waitFor()
+      assert.equal(connections.length, 1)
+      assert.equal(
+        new URL(connections[0].url()).searchParams.get("name"),
+        guest
+      )
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("playerName")),
+        guest
+      )
+      await page.reload()
+      await page.getByText(guest, { exact: true }).waitFor()
+      assert.equal(connections.length, 2)
+    }
+  )
+}

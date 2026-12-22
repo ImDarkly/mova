@@ -6,7 +6,7 @@ import TitleTiles from "@/components/TitleTiles"
 import { Button } from "@/components/ui/button"
 import { getClientId } from "@/lib/clientId"
 import { claimLobby } from "@/lib/lobbyLock"
-import { getPlayerName, setPlayerName } from "@/lib/playerName"
+import { getPlayerName, hasVisibleName, setPlayerName } from "@/lib/playerName"
 import { useParams } from "react-router"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -17,8 +17,9 @@ export default function Room() {
   const [name, setName] = useState(() => getPlayerName()?.trim() ?? "")
   const [draft, setDraft] = useState("")
 
+  const valid = hasVisibleName(draft)
   if (!roomId) return null
-  if (name) {
+  if (hasVisibleName(name)) {
     const lockKey = JSON.stringify(["mova-lobby", roomId, getClientId()])
     return <LobbyGate key={lockKey} roomId={roomId} name={name} lockKey={lockKey} />
   }
@@ -35,13 +36,17 @@ export default function Room() {
           onSubmit={(event) => {
             event.preventDefault()
             const value = draft.trim()
-            if (!value) return
+            if (!valid) return
             setPlayerName(value)
             setName(value)
           }}
         >
-          <PlayerNameInput name={draft} onChange={setDraft} />
-          <Button type="submit" disabled={!draft.trim()}>
+          <PlayerNameInput
+            name={draft}
+            onChange={setDraft}
+            invalid={!!draft && !valid}
+          />
+          <Button type="submit" disabled={!valid}>
             {t("actions.joinRoom")}
           </Button>
         </form>
