@@ -54,3 +54,7 @@ export function onNameSaved(callback: () => void) {
   window.addEventListener("storage", handle)
   return () => window.removeEventListener("storage", handle)
 }
+
+export function hasVisibleName(value: string): boolean {
+  return /[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(value)
+}

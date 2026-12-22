@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { pendingNameReplacement } from "../src/lib/playerName"
+import { hasVisibleName, pendingNameReplacement } from "../src/lib/playerName"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -14,4 +14,11 @@ it("allows restore only when there is no replacement", () => {
     throw new Error("blocked")
   })
   expect(pendingNameReplacement()).toBeNull()
+})
+
+it("requires visible content without excluding joined names", () => {
+  for (const value of ["", " \t", "\u200b", "\u200d", "\u0085\ufe0f\u2060 "])
+    expect(hasVisibleName(value)).toBe(false)
+  for (const value of ["Zoë", "李A", "👩‍💻", " آ\u200cب "])
+    expect(hasVisibleName(value)).toBe(true)
 })
