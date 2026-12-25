@@ -388,6 +388,10 @@ button:disabled {
     0 16px 10px #00251c80;
   animation: drop 500ms calc(120ms + var(--n) * 70ms) both;
 }
+/* A falling tile passes over the squares around it. */
+.board-art .board-cell:has(.game-tile) {
+  z-index: 1;
+}
 .page-column > * {
   animation: rise 500ms var(--settle) both;
 }
