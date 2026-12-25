@@ -47,6 +47,7 @@ export default function BoardCell({
           }
         )}
         isOccupied={!!boardTile}
+        rackIndex={rackIndex}
         disabled={disabled}
         tabStop={tabStop}
         onClick={() => onPlace(row, col)}

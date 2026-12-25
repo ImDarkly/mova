@@ -44,11 +44,10 @@ after(async () => {
 async function openGame(
   t,
   currentTurn = myId,
-  viewport = { width: 375, height: 812 }
+  viewport = { width: 375, height: 812 },
+  context
 ) {
-  const context = await browser.newContext({
-    viewport,
-  })
+  context ??= await browser.newContext({ viewport })
   t.after(() => context.close())
   await context.addInitScript((id) => {
     localStorage.setItem("clientId", id)
@@ -1508,4 +1507,46 @@ test("the word being played shows its score and marks a refused word", async (t)
     .getByRole("button", { name: "Return tile O, 1 point to rack" })
     .click()
   assert.equal(await page.locator(".wrong").count(), 0)
+})
+
+test("a dragged tile lands under itself, not under the finger", async (t) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  })
+  const { page } = await openGame(t, myId, undefined, context)
+  const touch = await context.newCDPSession(page)
+  const send = (type, touchPoints) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints })
+  const middle = async (locator) => {
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  // The finger aims 50px below the square, which is outside the board here.
+  const drag = async (from, row, col) => {
+    const start = await middle(from)
+    const end = await middle(
+      page.locator(`[data-row="${row}"][data-col="${col}"]`)
+    )
+    await send("touchStart", [start])
+    for (let i = 1; i <= 5; i++) {
+      await send("touchMove", [
+        {
+          x: start.x + ((end.x - start.x) * i) / 5,
+          y: start.y + ((end.y + 50 - start.y) * i) / 5,
+        },
+      ])
+      await page.waitForTimeout(30)
+    }
+    await page.locator(".drop-hover").waitFor()
+    await send("touchEnd", [])
+  }
+  await page.waitForTimeout(1300)
+  await drag(page.getByRole("button", { name: "Tile S, 1 point" }), 14, 14)
+  const placed = page.locator(".board-square").nth(224).locator(".pending")
+  await placed.waitFor()
+  await page.waitForTimeout(500)
+  await drag(placed, 14, 3)
+  await page.locator(".board-square").nth(213).locator(".pending").waitFor()
+  assert.equal(await page.locator(".pending").count(), 1)
 })

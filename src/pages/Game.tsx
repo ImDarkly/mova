@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useGameSession } from "@/hooks/game/useGameSession"
 import { useTileAssignment } from "@/hooks/game/useTileAssignment"
+import { aimWithTile, holdTile, measuring } from "@/lib/drag"
 import { readWord } from "@/lib/word"
 import type { TileType } from "@/types/game"
 import {
@@ -26,6 +27,7 @@ import {
   DragOverlay,
   MouseSensor,
   TouchSensor,
+  useDndContext,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -69,7 +71,10 @@ function GameTurn({
     assignments,
   } = useTileAssignment(tiles)
   const [selected, setSelected] = useState<number | null>(null)
-  const [activeTile, setActiveTile] = useState<TileType | null>(null)
+  const [activeTile, setActiveTile] = useState<{
+    tile: TileType
+    boardScale: number
+  } | null>(null)
   const [submission, setSubmission] = useState<{
     error: typeof lastError
   } | null>(null)
@@ -137,7 +142,13 @@ function GameTurn({
     if (disabled) return
     setSelected(null)
     const data = event.active.data.current as { tile?: TileType } | undefined
-    if (data?.tile) setActiveTile(data.tile)
+    const square = document.querySelector(".board-square")
+    const held = event.active.rect.current.initial
+    if (data?.tile && square && held)
+      setActiveTile({
+        tile: data.tile,
+        boardScale: (square.clientWidth * 1.06) / held.width,
+      })
   }
   const dragEnd = (event: DragEndEvent) => {
     setActiveTile(null)
@@ -180,6 +191,9 @@ function GameTurn({
   return (
     <DndContext
       sensors={sensors}
+      measuring={measuring}
+      modifiers={[holdTile]}
+      collisionDetection={aimWithTile}
       onDragStart={dragStart}
       onDragEnd={dragEnd}
       onDragCancel={() => setActiveTile(null)}
@@ -324,7 +338,7 @@ function GameTurn({
         </div>
       </RoomLayout>
       <DragOverlay dropAnimation={null}>
-        {activeTile && <Tile tile={activeTile} lifted />}
+        {activeTile && <FloatingTile {...activeTile} />}
       </DragOverlay>
       <AlertDialog open={skipOpen} onOpenChange={setSkipOpen}>
         <AlertDialogContent>
@@ -343,6 +357,24 @@ function GameTurn({
         </AlertDialogContent>
       </AlertDialog>
     </DndContext>
+  )
+}
+// Over the board the held tile takes the size of a square.
+function FloatingTile({
+  tile,
+  boardScale,
+}: {
+  tile: TileType
+  boardScale: number
+}) {
+  const { over } = useDndContext()
+  return (
+    <div
+      className="floating-tile"
+      style={{ scale: over?.id === "rack" ? 1 : boardScale }}
+    >
+      <Tile tile={tile} lifted />
+    </div>
   )
 }
 // Player changes and authoritative rack snapshots begin a new draft.

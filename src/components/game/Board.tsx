@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useDndContext } from "@dnd-kit/core"
 import { BOARD_SIZE, boardEntryIndex } from "@/lib/board"
 import type { TileAssignments, TileType } from "@/types/game"
 import BoardCell from "./BoardCell"
@@ -117,7 +118,27 @@ export default function Board({
             />
           )
         })}
+        <AimLanes />
       </div>
     </div>
+  )
+}
+
+// Tint the row and column of the square a dragged tile will land on.
+function AimLanes() {
+  const { over } = useDndContext()
+  const { row, col } = over?.data.current ?? {}
+  if (typeof row !== "number" || typeof col !== "number") return null
+  return (
+    <>
+      <span
+        className="aim-lane"
+        style={{ gridArea: `${row + 1} / 1 / ${row + 2} / -1` }}
+      />
+      <span
+        className="aim-lane"
+        style={{ gridArea: `1 / ${col + 1} / -1 / ${col + 2}` }}
+      />
+    </>
   )
 }

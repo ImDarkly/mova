@@ -8,6 +8,7 @@ interface CellProps {
   row: number
   col: number
   isOccupied: boolean
+  rackIndex?: number
   disabled: boolean
   tabStop: boolean
   onClick: () => void
@@ -20,15 +21,16 @@ export default function Cell({
   row,
   col,
   isOccupied,
+  rackIndex,
   disabled,
   tabStop,
   onClick,
   center,
 }: CellProps) {
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef, isOver, active } = useDroppable({
     id: `cell-${row}-${col}`,
-    disabled: isOccupied || disabled,
-    data: { row, col },
+    disabled,
+    data: { row, col, rackIndex, taken: isOccupied },
   })
   return (
     <button
@@ -50,6 +52,11 @@ export default function Cell({
         <Star className="size-1/2" fill="currentColor" aria-hidden="true" />
       ) : (
         <span>{label}</span>
+      )}
+      {isOver && !isOccupied && (
+        <span className="aim-letter" aria-hidden="true">
+          {active?.data.current?.tile?.letter}
+        </span>
       )}
     </button>
   )
