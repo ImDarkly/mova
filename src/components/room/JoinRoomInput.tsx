@@ -80,7 +80,11 @@ export default function JoinRoomInput({
             ))}
           </InputOTPGroup>
         </InputOTP>
-        <p id="room-code-help" className="card-helper" role="status">
+        <p
+          id="room-code-help"
+          className={pasteRejected || inviteRoomId ? "card-helper" : "sr-only"}
+          role="status"
+        >
           {t(
             pasteRejected
               ? "labels.pasteRejected"
@@ -90,7 +94,7 @@ export default function JoinRoomInput({
           )}
         </p>
         <Button
-          className="card-secondary"
+          variant="outline"
           disabled={code.length !== ROOM_CODE_LENGTH}
           onClick={submit}
         >
@@ -130,7 +134,7 @@ function NameStep({
       <Button type="submit" disabled={!draft.trim()}>
         {t("actions.continue")}
       </Button>
-      <Button type="button" className="card-secondary" onClick={back}>
+      <Button type="button" variant="outline" onClick={back}>
         {t("actions.back")}
       </Button>
     </form>

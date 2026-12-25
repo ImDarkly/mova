@@ -581,7 +581,7 @@ test("draft bonuses follow the board and disappear on return or confirmation", a
   await put("B", 1, 5)
   await put("C", 1, 1)
   await put("D", 0, 14)
-  assert.deepEqual(await badges.allTextContents(), ["TW", "DW", "TL", "DL"])
+  assert.deepEqual(await badges.allTextContents(), ["3W", "2W", "3L", "2L"])
   const pendingA = page.getByRole("button", {
     name: "Return tile A, 1 point to rack",
   })
@@ -594,7 +594,7 @@ test("draft bonuses follow the board and disappear on return or confirmation", a
   await page.getByRole("button", { name: "Return tiles to rack" }).click()
   assert.equal(await badges.count(), 0)
   await put("E", 7, 11)
-  assert.equal(await badges.innerText(), "DL")
+  assert.equal(await badges.innerText(), "2L")
   await emit({ type: "BOARD_STATE", board: { "7,11": tiles[6] } })
   await emit({ type: "RACK_STATE", tiles: tiles.slice(0, 6) })
   await page.locator(".board-square .pending").waitFor({ state: "detached" })
@@ -1487,4 +1487,25 @@ test("short landscape keeps every square and Play reachable with a draft", async
   await page.setViewportSize({ width: 375, height: 760 })
   assert.deepEqual(await slots.allTextContents(), rack)
   assert.equal(await page.locator(".pending").count(), 0)
+})
+
+test("the word being played shows its score and marks a refused word", async (t) => {
+  const { page, emit, place } = await openGame(t)
+  await place()
+  const line = page.locator(".word-line")
+  // S and O are worth one point each; the centre star doubles the word.
+  assert.match(await line.innerText(), /SO\s+4/)
+  await page.getByRole("button", { name: "Play word", exact: true }).click()
+  await emit({
+    type: "SUBMIT_ERROR",
+    valid: false,
+    error: "INVALID_WORD",
+    invalidWords: ["SO"],
+  })
+  assert.equal(await page.locator(".wrong.pending").count(), 2)
+  assert.match(await line.innerText(), /Not in the dictionary: SO/)
+  await page
+    .getByRole("button", { name: "Return tile O, 1 point to rack" })
+    .click()
+  assert.equal(await page.locator(".wrong").count(), 0)
 })

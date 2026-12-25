@@ -1,7 +1,8 @@
 {
   "and": "and",
   "nameInput": "Your name",
-  "tagline": "Word tiles with friends. Share a link, no account needed.",
+  "title": "Word tiles with friends",
+  "tagline": "Share a link, no account needed",
   "namePlaceholder": "e.g. Emily",
   "nameHelper": "Your friends will see this name.",
   "nameShortened": "Name shortened to fit the 20-character limit. Check it before joining.",

@@ -8,6 +8,7 @@ interface BoardProps {
   assignments: TileAssignments
   disabled: boolean
   selecting: boolean
+  wrongCells: string[]
   onPlace: (row: number, col: number) => void
   onReturn: (index: number) => void
 }
@@ -28,6 +29,7 @@ export default function Board({
   assignments,
   disabled,
   selecting,
+  wrongCells,
   onPlace,
   onReturn,
 }: BoardProps) {
@@ -92,8 +94,10 @@ export default function Board({
       }}
     >
       <div
-        className="grid h-full w-full gap-[2px]"
-        style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)` }}
+        className="board-grid"
+        style={{
+          gridTemplate: `repeat(${BOARD_SIZE}, minmax(0, 1fr)) / repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
+        }}
       >
         {Array.from({ length: BOARD_SIZE * BOARD_SIZE }).map((_, i) => {
           const row = Math.floor(i / BOARD_SIZE)
@@ -109,6 +113,7 @@ export default function Board({
               col={col}
               boardTile={boardTiles[`${row},${col}`]}
               rackIndex={assignmentMap.get(`${row},${col}`)}
+              wrong={wrongCells.includes(`${row},${col}`)}
             />
           )
         })}

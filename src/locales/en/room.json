@@ -26,13 +26,10 @@
     "roomCodeHelp": "Type six characters or paste a Mova invite link.",
     "pasteRejected": "Paste not accepted. The room code hasn’t changed.",
     "inviteFilled": "Code filled from invite link. Join when you’re ready.",
-    "gather": "Gather at the table",
+    "gather": "Invite your friends",
     "emptySeat": "Empty seat",
     "full": "Room full · {{occupied}} of {{total}}",
-    "inviteLater": "You can invite a friend when a seat opens.",
-    "invite": "Invite a friend",
     "startsReady": "The game starts when everyone is ready.",
-    "readyCount": "{{ready}} of {{total}} ready",
     "waiting": "Waiting for {{names}}…"
   },
   "player": {

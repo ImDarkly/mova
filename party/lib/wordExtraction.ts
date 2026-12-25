@@ -1,5 +1,5 @@
 import { getCellType, type CellType } from "../../src/lib/board"
-import { Tile } from "./types"
+import type { Tile } from "./types"
 
 type Board = (Tile | null)[][]
 type Placement = { row: number; col: number }

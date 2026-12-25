@@ -1,6 +1,7 @@
 import CreateRoomButton from "@/components/room/CreateRoomButton"
 import JoinRoomInput from "@/components/room/JoinRoomInput"
-import TitleTiles from "@/components/TitleTiles"
+import BoardArt from "@/components/BoardArt"
+import PageSplit from "@/components/PageSplit"
 import {
   forgetPlayerName,
   getPlayerName,
@@ -66,60 +67,59 @@ export default function Home() {
     setError(false)
   }
   return (
-    <main className="page-shell">
-      <div className="page-column">
-        <header>
-          <h1 className="sr-only">mova</h1>
-          <TitleTiles word="MOVA" />
-          <p className="page-copy">{t("tagline")}</p>
-        </header>
-        <JoinRoomInput needsName={!name.trim()}>
-          <div>
-            <label htmlFor="player-name">{t("nameInput")}</label>
-            <input
-              id="player-name"
-              autoComplete="nickname"
-              placeholder={t("namePlaceholder")}
-              value={name}
-              onChange={(event) => edit(event.target.value)}
-              maxLength={20}
-              aria-describedby="name-helper"
-            />
-            <div className="flex items-center gap-2">
-              <p id="name-helper" role="status" className="card-helper flex-1">
-                {t(
-                  error
-                    ? "storageError"
-                    : removed
-                      ? "forgotten"
-                      : replaced
-                        ? "nameReplaced"
-                        : "nameHelper"
-                )}
-              </p>
-              {(saved || removed) && (
-                <button
-                  type="button"
-                  className="min-h-11 min-w-11 text-sm font-semibold underline underline-offset-4"
-                  onClick={toggleSavedName}
-                >
-                  {t(removed ? "undo" : "forgetName")}
-                </button>
+    <PageSplit
+      art={
+        <BoardArt word="MOVA" down={{ "3,3": "W", "5,3": "R", "6,3": "D" }} />
+      }
+    >
+      <div>
+        <h1 className="page-heading">{t("title")}</h1>
+        <p className="page-copy">{t("tagline")}</p>
+      </div>
+      <JoinRoomInput needsName={!name.trim()}>
+        <div>
+          <label htmlFor="player-name">{t("nameInput")}</label>
+          <input
+            id="player-name"
+            autoComplete="nickname"
+            placeholder={t("namePlaceholder")}
+            value={name}
+            onChange={(event) => edit(event.target.value)}
+            maxLength={20}
+            aria-describedby="name-helper"
+          />
+          <div className="flex items-center gap-2">
+            <p
+              id="name-helper"
+              role="status"
+              className={
+                error || removed || replaced ? "card-helper flex-1" : "sr-only"
+              }
+            >
+              {t(
+                error
+                  ? "storageError"
+                  : removed
+                    ? "forgotten"
+                    : replaced
+                      ? "nameReplaced"
+                      : "nameHelper"
               )}
-            </div>
+            </p>
+            {(saved || removed) && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={toggleSavedName}
+              >
+                {t(removed ? "undo" : "forgetName")}
+              </button>
+            )}
           </div>
-          <CreateRoomButton disabled={!name.trim()} />
-          <div className="card-divider">{t("orJoin")}</div>
-        </JoinRoomInput>
-      </div>
-      <div className="loose-tiles" aria-hidden="true">
-        {["W", "R", "D"].map((l) => (
-          <span key={l} className="title-tile">
-            {l}
-            <small>{l === "W" ? 4 : l === "D" ? 2 : 1}</small>
-          </span>
-        ))}
-      </div>
-    </main>
+        </div>
+        <CreateRoomButton disabled={!name.trim()} />
+        <div className="card-divider">{t("orJoin")}</div>
+      </JoinRoomInput>
+    </PageSplit>
   )
 }

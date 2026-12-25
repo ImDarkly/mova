@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs>
+<radialGradient id="rabbit-f" gradientUnits="userSpaceOnUse" cx="18" cy="22" r="26">
+<stop offset="0" stop-color="#ffd569"/>
+<stop offset="0.3" stop-color="#ff7a5e"/>
+<stop offset="0.66" stop-color="#ee3d84"/>
+<stop offset="1" stop-color="#a733b6"/>
+</radialGradient>
+<radialGradient id="rabbit-m" gradientUnits="userSpaceOnUse" cx="22" cy="32" r="11">
+<stop offset="0" stop-color="#fdf6de"/>
+<stop offset="0.5" stop-color="#fbeecb"/>
+<stop offset="1" stop-color="#ffbfd0"/>
+</radialGradient>
+<radialGradient id="rabbit-h">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/>
+<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="rabbit-w">
+<stop offset="0" stop-color="#c86bff" stop-opacity="0.7"/>
+<stop offset="1" stop-color="#c86bff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="rabbit-r" gradientUnits="userSpaceOnUse" cx="13" cy="5" r="22">
+<stop offset="0" stop-color="#ffd569"/>
+<stop offset="0.4" stop-color="#ff7a5e"/>
+<stop offset="1" stop-color="#ee3d84"/>
+</radialGradient>
+<radialGradient id="rabbit-r2" gradientUnits="userSpaceOnUse" cx="33" cy="5" r="22">
+<stop offset="0" stop-color="#ffd569"/>
+<stop offset="0.4" stop-color="#ff7a5e"/>
+<stop offset="1" stop-color="#ee3d84"/>
+</radialGradient>
+</defs>
+<g transform="translate(0 1.3)">
+<path d="M24 17.5Q39 17.5 39 31Q39 44 24 44Q9 44 9 31Q9 17.5 24 17.5Z" fill="#6f1766"/>
+</g>
+<g class="ear ear-left">
+<g transform="translate(0 1.2)">
+<path d="M16 24Q9 13 11.5 5Q13 1.5 16 3.5Q21 8 21.5 20Z" fill="#6f1766" fill-opacity="0.48"/>
+</g>
+<path d="M16 24Q9 13 11.5 5Q13 1.5 16 3.5Q21 8 21.5 20Z" fill="url(#rabbit-r)"/>
+<path d="M16.5 19Q12.5 11 13.8 6.5Q18 10 19 19Z" fill="#6f1766" fill-opacity="0.42"/>
+<path d="M16.8 19Q14 13.5 14 9.5Q17 12.5 18.3 19Z" fill="#ffd569" fill-opacity="0.27"/>
+<path d="M12.3 8.5Q12 4.6 14.2 3.7Q13 5.8 13 10.5Q12.5 10.2 12.3 8.5Z" fill="#ffffff" fill-opacity="0.45"/>
+</g>
+<g class="ear ear-right">
+<g transform="translate(0 1.2)">
+<path d="M32 24Q39 13 36.5 5Q35 1.5 32 3.5Q27 8 26.5 20Z" fill="#6f1766" fill-opacity="0.48"/>
+</g>
+<path d="M32 24Q39 13 36.5 5Q35 1.5 32 3.5Q27 8 26.5 20Z" fill="url(#rabbit-r2)"/>
+<path d="M31.5 19Q35.5 11 34.2 6.5Q30 10 29 19Z" fill="#6f1766" fill-opacity="0.42"/>
+<path d="M31.2 19Q34 13.5 34 9.5Q31 12.5 29.7 19Z" fill="#ffd569" fill-opacity="0.27"/>
+<path d="M31.8 6.6Q33.2 3.5 35.4 4Q33 5.4 30.6 10.4Q30.6 8.4 31.8 6.6Z" fill="#ffffff" fill-opacity="0.45"/>
+</g>
+<path d="M24 17.5Q39 17.5 39 31Q39 44 24 44Q9 44 9 31Q9 17.5 24 17.5Z" fill="url(#rabbit-f)"/>
+<ellipse cx="32.5" cy="33" rx="7" ry="9" fill="url(#rabbit-w)"/>
+<path d="M10.8 28Q11.5 19.6 22 18.9Q15.2 21.3 13 28.2Q11.7 30.4 10.8 28Z" fill="#ffffff" fill-opacity="0.37"/>
+<ellipse cx="24" cy="38.7" rx="8.7" ry="6" fill="#6f1766" fill-opacity="0.27"/>
+<ellipse cx="24" cy="37.5" rx="8.5" ry="6" fill="url(#rabbit-m)"/>
+<g class="eyes">
+<circle cx="16.5" cy="29" r="2.7" fill="#1a1208"/>
+<circle cx="15.64" cy="28.03" r="0.97" fill="#ffffff"/>
+<circle cx="31.5" cy="29" r="2.7" fill="#1a1208"/>
+<circle cx="30.64" cy="28.03" r="0.97" fill="#ffffff"/>
+</g>
+<g class="joy">
+<path d="M13.7 30.26Q16.5 25.92 19.3 30.26" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round"/>
+<path d="M28.7 30.26Q31.5 25.92 34.3 30.26" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round"/>
+</g>
+<g class="sad">
+<path d="M14.26 27.04L18.46 29L14.26 30.96M33.74 27.04L29.54 29L33.74 30.96" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M21 33.5Q24 32 27 33.5Q26.6 36.4 24 36.8Q21.4 36.4 21 33.5Z" fill="#1a1208"/>
+<ellipse cx="23" cy="33.7" rx="1.1" ry="0.55" fill="#ffffff" fill-opacity="0.45"/>
+<path d="M24 36.5V39.7" stroke="#1a1208" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>
