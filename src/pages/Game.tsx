@@ -18,6 +18,7 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog"
 import { useGameSession } from "@/hooks/game/useGameSession"
+import { useScoreFlight } from "@/hooks/game/useScoreFlight"
 import { useTileAssignment } from "@/hooks/game/useTileAssignment"
 import { aimWithTile, holdTile, measuring } from "@/lib/drag"
 import { readWord } from "@/lib/word"
@@ -387,6 +388,7 @@ function GameSessionView({ roomId }: { roomId: string }) {
     const timer = window.setTimeout(() => setEntering(false), 1200)
     return () => window.clearTimeout(timer)
   }, [])
+  useScoreFlight(session.boardTiles, session.scores)
   return (
     <>
       {session.gameOver ? (

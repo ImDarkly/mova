@@ -1550,3 +1550,28 @@ test("a dragged tile lands under itself, not under the finger", async (t) => {
   await page.locator(".board-square").nth(213).locator(".pending").waitFor()
   assert.equal(await page.locator(".pending").count(), 1)
 })
+
+test("a scored word ends on the server's score and cleans up after itself", async (t) => {
+  const { page, emit } = await openGame(t)
+  const points = page.locator(".player-points").first()
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: myId,
+    scores: { [myId]: 10, [friendId]: 0 },
+  })
+  await emit({
+    type: "BOARD_STATE",
+    board: { "7,7": tiles[0], "7,8": tiles[1] },
+  })
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: friendId,
+    scores: { [myId]: 14, [friendId]: 0 },
+  })
+  assert.equal(await page.locator(".score-chip").innerText(), "+4")
+  assert.equal(await points.innerText(), "10")
+  await page.locator(".score-chip").waitFor({ state: "detached" })
+  await page.waitForTimeout(700)
+  assert.equal(await points.innerText(), "14")
+  assert.equal(await page.locator(".score-spark").count(), 0)
+})
