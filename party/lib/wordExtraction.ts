@@ -1,9 +1,22 @@
+import { getCellType, type CellType } from "../../src/lib/board"
 import { Tile } from "./types"
 
 type Board = (Tile | null)[][]
 type Placement = { row: number; col: number }
 
-export type FormedWord = { word: string; tiles: Tile[] }
+type PlacedTile = Tile & Placement
+
+export type FormedWord = { word: string; tiles: PlacedTile[] }
+
+const LETTER_BONUS: Partial<Record<CellType, number>> = {
+  doubleLetter: 2,
+  tripleLetter: 3,
+}
+const WORD_BONUS: Partial<Record<CellType, number>> = {
+  center: 2,
+  doubleWord: 2,
+  tripleWord: 3,
+}
 
 export function extractWordsFormed(
   placements: Placement[],
@@ -80,7 +93,7 @@ export function getWordTilesAt(
   col: number,
   dx: number,
   dy: number
-): Tile[] {
+): PlacedTile[] {
   // Invalid direction: must traverse in at least one axis
   if (dx === 0 && dy === 0) return []
 
@@ -100,7 +113,7 @@ export function getWordTilesAt(
   }
 
   // Iterate forward to collect all tiles
-  const tiles: Tile[] = []
+  const tiles: PlacedTile[] = []
   while (
     r < board.length &&
     board[r] &&
@@ -108,7 +121,7 @@ export function getWordTilesAt(
     c < board[r].length &&
     board[r][c] !== null
   ) {
-    tiles.push(board[r][c]!)
+    tiles.push({ ...board[r][c]!, row: r, col: c })
     r += dx
     c += dy
   }
@@ -124,11 +137,17 @@ export function calculateTurnScore(
   const formedWords = extractWordsFormed(placements, board, newTiles)
 
   return formedWords.reduce((totalScore, formedWord) => {
-    // Score the full word using all its tiles
-    const wordScore = formedWord.tiles.reduce((sum, tile) => {
-      return sum + tile.points
-    }, 0)
+    let wordScore = 0
+    let wordBonus = 1
 
-    return totalScore + wordScore
+    for (const { row, col, points } of formedWord.tiles) {
+      // A bonus square only counts on the turn a tile covers it.
+      const isNew = placements.some((p) => p.row === row && p.col === col)
+      const cellType = isNew ? getCellType(row, col) : "normal"
+      wordScore += points * (LETTER_BONUS[cellType] ?? 1)
+      wordBonus *= WORD_BONUS[cellType] ?? 1
+    }
+
+    return totalScore + wordScore * wordBonus
   }, 0)
 }
