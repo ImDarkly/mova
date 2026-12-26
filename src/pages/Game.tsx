@@ -18,29 +18,41 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog"
 import { useGameSession } from "@/hooks/game/useGameSession"
+import { useScoreFlight } from "@/hooks/game/useScoreFlight"
 import { useTileAssignment } from "@/hooks/game/useTileAssignment"
+import {
+  aimWithTile,
+  holdTile,
+  liftFor,
+  releasePoint,
+  settleTile,
+} from "@/lib/drag"
+import { readWord } from "@/lib/word"
 import type { TileType } from "@/types/game"
 import {
   DndContext,
   DragOverlay,
   MouseSensor,
   TouchSensor,
+  useDndContext,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core"
-import { SkipForward, LoaderCircle } from "lucide-react"
-import { useEffect, useState } from "react"
+import { LoaderCircle, Undo2 } from "lucide-react"
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react"
 import { useParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 function GameTurn({
   roomId,
   session,
+  entering,
   onLeave,
 }: {
   roomId: string
+  entering: boolean
   session: ReturnType<typeof useGameSession>
   onLeave: () => void
 }) {
@@ -63,11 +75,18 @@ function GameTurn({
     pendingTiles,
     returnTile,
     isOccupied,
-    returnAll,
     assignments,
   } = useTileAssignment(tiles)
   const [selected, setSelected] = useState<number | null>(null)
-  const [activeTile, setActiveTile] = useState<TileType | null>(null)
+  const [activeTile, setActiveTile] = useState<{
+    tile: TileType
+    squareSize: number
+    lift: number
+  } | null>(null)
+  const [dropped, setDropped] = useState<{
+    index: number
+    from: DOMRect
+  } | null>(null)
   const [submission, setSubmission] = useState<{
     error: typeof lastError
   } | null>(null)
@@ -75,10 +94,22 @@ function GameTurn({
     draft: typeof assignments
     board: typeof boardTiles
   } | null>(null)
+  // Tiles that just went back to the rack, in the order they land there.
+  const [cameBack, setCameBack] = useState<number[]>([])
   const [skipOpen, setSkipOpen] = useState(false)
   const submitting = submission !== null && submission.error === lastError
   const disabled = !isMyTurn || submitting || skipState !== "idle"
   const hasPlacements = Object.keys(assignments).length > 0
+  const word = readWord({ ...boardTiles, ...pendingTiles }, pendingTiles)
+  const refusedWords =
+    submission && !submitting && lastError?.type === "SUBMIT_ERROR"
+      ? (lastError.invalidWords ?? [])
+      : []
+  const wrongCells =
+    word?.words
+      .filter((w) => refusedWords.includes(w.word))
+      .flatMap((w) => w.cells) ?? []
+  const refused = refusedWords.length > 0
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 10 } })
@@ -90,15 +121,23 @@ function GameTurn({
     window.addEventListener("keydown", clear)
     return () => window.removeEventListener("keydown", clear)
   }, [])
+  const takeBack = (indexes: number[]) => {
+    indexes.forEach(returnTile)
+    setCameBack(indexes)
+    setSubmission(null)
+  }
+  const takeAllBack = () => takeBack(Object.keys(assignments).map(Number))
   const clear = () => {
     setReturned(null)
-    returnAll()
+    takeAllBack()
     setSelected(null)
   }
   const place = (index: number, row: number, col: number) => {
     if (disabled || isOccupied(row, col) || boardTiles[`${row},${col}`]) return
     setReturned(null)
     assignTile(index, { row, col })
+    setCameBack([])
+    setSubmission(null)
     setSelected(null)
   }
   // The turn key resets rack changes. Board updates can arrive independently.
@@ -115,16 +154,27 @@ function GameTurn({
     if (disabled) return
     setSelected(null)
     const data = event.active.data.current as { tile?: TileType } | undefined
-    if (data?.tile) setActiveTile(data.tile)
+    const square = document.querySelector(".board-square")
+    if (data?.tile && square)
+      setActiveTile({
+        tile: data.tile,
+        squareSize: square.clientWidth,
+        lift: liftFor(event.activatorEvent),
+      })
   }
+  useLayoutEffect(() => {
+    if (dropped) settleTile(dropped.index, dropped.from)
+  }, [dropped])
   const dragEnd = (event: DragEndEvent) => {
+    const from = releasePoint()
     setActiveTile(null)
-    if (disabled) return
     const index = event.active.data.current?.rackIndex
     const over = event.over
-    if (typeof index !== "number" || !over) return
+    if (typeof index !== "number") return
+    if (from) setDropped({ index, from })
+    if (disabled || !over) return
     if (over.id === "rack") {
-      returnTile(index)
+      if (index in assignments) takeBack([index])
       return
     }
     const { row, col } = over.data.current ?? {}
@@ -158,12 +208,15 @@ function GameTurn({
   return (
     <DndContext
       sensors={sensors}
+      modifiers={[holdTile]}
+      collisionDetection={aimWithTile(activeTile?.lift ?? 0)}
       onDragStart={dragStart}
       onDragEnd={dragEnd}
       onDragCancel={() => setActiveTile(null)}
     >
       <RoomLayout
         roomId={roomId}
+        entering={entering}
         onLeave={onLeave}
         gameActions={
           <GameMenu
@@ -179,6 +232,7 @@ function GameTurn({
             players={players}
             currentTurn={currentTurn}
             scores={scores}
+            refused={refused}
           />
           <main className="game-main">
             <div className="board-space @container-[size]">
@@ -187,76 +241,74 @@ function GameTurn({
                 assignments={assignments}
                 disabled={disabled}
                 selecting={selected !== null}
+                wrongCells={wrongCells}
                 onPlace={(row, col) => {
                   if (selected !== null) place(selected, row, col)
                 }}
-                onReturn={returnTile}
+                onReturn={(index) => takeBack([index])}
               />
             </div>
             <div className="game-dock">
-              <p className="game-status" aria-live="polite" aria-atomic="true">
-                {skipState === "delayed" ? (
-                  t("skip.delayed")
-                ) : skipState === "pending" ? (
-                  t("skip.pending")
-                ) : submitting ? (
-                  t("status.checking")
-                ) : isMyTurn && selectedTile ? (
-                  <strong key={selected}>
-                    {t("status.selected", { letter: selectedTile.letter })}
-                  </strong>
-                ) : canUndo ? (
+              <div className="word-line">
+                {word && (
                   <>
-                    {t("status.returned", {
-                      count: Object.keys(returned.draft).length,
-                    })}
-                    <Button className="ml-2" size="sm" onClick={undoReturn}>
-                      {t("actions.undo")}
-                    </Button>
-                  </>
-                ) : isMyTurn ? (
-                  <>
-                    <strong>{t("status.yourTurn")}</strong>{" "}
-                    {hasPlacements ? (
-                      t("status.ready")
-                    ) : (
-                      <>
-                        <span className="lg:hidden">{t("status.tap")}</span>
-                        <span className="hidden lg:inline">
-                          {t("status.tapOrDrag")}
-                        </span>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="waiting-dot" />
-                    {t("status.playing", { name: turnName })}
+                    <b className={refused ? "wrong" : undefined}>{word.word}</b>
+                    {!refused && <strong>{word.points}</strong>}
                   </>
                 )}
-              </p>
-              <div className="game-controls">
-                <Button
-                  className="skip-button"
-                  variant="ghost"
-                  disabled={disabled}
-                  onClick={() => setSkipOpen(true)}
+                <p
+                  className="game-status"
+                  aria-live="polite"
+                  aria-atomic="true"
                 >
-                  <SkipForward size={18} />
-                  {t("actions.skip")}
-                </Button>
-                <Rack
-                  tiles={rack}
-                  disabled={disabled}
-                  selected={selected}
-                  onSelect={(i) => setSelected(selected === i ? null : i)}
-                  onReturnAll={() => {
-                    returnAll()
-                    setSelected(null)
-                    setReturned({ draft: assignments, board: boardTiles })
-                  }}
-                  hasPlacements={hasPlacements}
-                />
+                  {skipState === "delayed" ? (
+                    t("skip.delayed")
+                  ) : skipState === "pending" ? (
+                    t("skip.pending")
+                  ) : submitting ? (
+                    t("status.checking")
+                  ) : isMyTurn && selectedTile ? (
+                    <strong key={selected}>
+                      {t("status.selected", { letter: selectedTile.letter })}
+                    </strong>
+                  ) : refused ? (
+                    t("status.refused", { words: refusedWords.join(", ") })
+                  ) : canUndo ? (
+                    <>
+                      {t("status.returned", {
+                        count: Object.keys(returned.draft).length,
+                      })}
+                      <Button variant="ghost" onClick={undoReturn}>
+                        {t("actions.undo")}
+                      </Button>
+                    </>
+                  ) : isMyTurn ? (
+                    <>
+                      <strong>{t("status.yourTurn")}</strong>{" "}
+                      {hasPlacements ? (
+                        t("status.ready")
+                      ) : (
+                        <>
+                          <span className="lg:hidden">{t("status.tap")}</span>
+                          <span className="hidden lg:inline">
+                            {t("status.tapOrDrag")}
+                          </span>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>{t("status.playing", { name: turnName })}</>
+                  )}
+                </p>
+              </div>
+              <Rack
+                tiles={rack}
+                disabled={disabled}
+                selected={selected}
+                onSelect={(i) => setSelected(selected === i ? null : i)}
+                cameBack={cameBack}
+              />
+              <div className="game-controls">
                 {skipState === "delayed" ? (
                   <Button
                     className="play-button"
@@ -264,7 +316,7 @@ function GameTurn({
                   >
                     {t("skip.reload")}
                   </Button>
-                ) : isMyTurn ? (
+                ) : (
                   <Button
                     className="play-button"
                     disabled={disabled || !hasPlacements}
@@ -274,19 +326,43 @@ function GameTurn({
                     {submitting && <LoaderCircle className="animate-spin" />}
                     {t(submitting ? "actions.playing" : "actions.play")}
                   </Button>
-                ) : (
-                  <div className="wait-bar">{t("status.waiting")}</div>
                 )}
+                <Button
+                  className="rack-return"
+                  variant="secondary"
+                  disabled={disabled || !hasPlacements}
+                  aria-label={t("actions.returnAll")}
+                  onClick={() => {
+                    takeAllBack()
+                    setSelected(null)
+                    setReturned({ draft: assignments, board: boardTiles })
+                  }}
+                >
+                  <Undo2 className="size-6" />
+                </Button>
+                <Button
+                  className="skip-button"
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => setSkipOpen(true)}
+                >
+                  {t("actions.skip")}
+                </Button>
               </div>
             </div>
           </main>
         </div>
       </RoomLayout>
       <DragOverlay dropAnimation={null}>
-        {activeTile ? <Tile tile={activeTile} lifted /> : null}
+        {activeTile && (
+          <FloatingTile
+            tile={activeTile.tile}
+            squareSize={activeTile.squareSize}
+          />
+        )}
       </DragOverlay>
       <AlertDialog open={skipOpen} onOpenChange={setSkipOpen}>
-        <AlertDialogContent size="sm">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("skip.title")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -304,10 +380,36 @@ function GameTurn({
     </DndContext>
   )
 }
+// Over the board the held tile looks like a tile on the board, a touch larger.
+function FloatingTile({
+  tile,
+  squareSize,
+}: {
+  tile: TileType
+  squareSize: number
+}) {
+  const { over } = useDndContext()
+  const size = { "--square": `${squareSize}px` } as CSSProperties
+  return (
+    <div
+      className={`floating-tile ${over?.id === "rack" ? "" : "over-board"}`}
+      style={size}
+    >
+      <Tile tile={tile} lifted />
+    </div>
+  )
+}
 // Player changes and authoritative rack snapshots begin a new draft.
 function GameSessionView({ roomId }: { roomId: string }) {
   const session = useGameSession(roomId)
   const [leaveOpen, setLeaveOpen] = useState(false)
+  // GameTurn is replaced every turn; its pieces should only be dealt in once.
+  const [entering, setEntering] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setEntering(false), 1200)
+    return () => window.clearTimeout(timer)
+  }, [])
+  useScoreFlight(session.boardTiles, session.scores)
   return (
     <>
       {session.gameOver ? (
@@ -316,6 +418,7 @@ function GameSessionView({ roomId }: { roomId: string }) {
         <GameTurn
           key={`${session.currentTurn}:${session.rackRevision}`}
           roomId={roomId}
+          entering={entering}
           session={session}
           onLeave={() => setLeaveOpen(true)}
         />

@@ -77,22 +77,12 @@ export function useGameSession(roomId: string) {
             setBoardTiles(msg.board)
             break
           case "SUBMIT_ERROR": {
-            const title = t(
-              `errors.submit.${msg.error}.title`,
-              "Submission Error"
-            )
-            const invalidWords = msg.invalidWords ?? []
-            const description =
-              invalidWords.length > 0
-                ? t(
-                    `errors.submit.${msg.error}.description`,
-                    "An error occurred while submitting.",
-                    { words: invalidWords.join(", ") }
-                  )
-                : "The words you placed are not in our dictionary."
-
-            toast.error(title, { description })
             setLastError(msg)
+            // The game screen marks refused words on the board itself.
+            if (msg.error === "INVALID_WORD") break
+            toast.error(t(`errors.submit.${msg.error}.title`), {
+              description: t(`errors.submit.${msg.error}.description`),
+            })
             break
           }
           case "GAME_OVER":

@@ -1,9 +1,9 @@
 {
   "cellLabels": {
-    "doubleLetter": "DL",
-    "tripleLetter": "TL",
-    "doubleWord": "DW",
-    "tripleWord": "TW"
+    "doubleLetter": "2L",
+    "tripleLetter": "3L",
+    "doubleWord": "2W",
+    "tripleWord": "3W"
   },
   "cellNames": {
     "normal": "empty square",

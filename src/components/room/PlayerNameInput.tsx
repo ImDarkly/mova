@@ -36,7 +36,11 @@ export default function PlayerNameInput({
         maxLength={20}
         aria-describedby="name-helper"
       />
-      <p role="status" id="name-helper" className="card-helper">
+      <p
+        role="status"
+        id="name-helper"
+        className={shortened ? "card-helper" : "sr-only"}
+      >
         {t(shortened ? "nameShortened" : "nameHelper")}
       </p>
     </div>

@@ -7,12 +7,14 @@ interface ScoreBoardListProps {
   players: Player[]
   currentTurn?: string
   scores: Record<string, number>
+  refused: boolean
 }
 
 export default function ScoreBoardList({
   players,
   currentTurn,
   scores,
+  refused,
 }: ScoreBoardListProps) {
   const myId = getClientId()
   const { t } = useTranslation("game")
@@ -30,6 +32,7 @@ export default function ScoreBoardList({
               isMe={myId === player.id}
               currentTurn={currentTurn}
               score={scores[player.id] ?? 0}
+              refused={refused}
             />
           )
         })}

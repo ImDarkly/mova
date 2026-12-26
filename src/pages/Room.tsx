@@ -1,8 +1,8 @@
-import RoomLayout from "@/components/room/RoomLayout"
 import RoomLobby from "@/components/room/RoomLobby"
 import { useRoomSession } from "@/hooks/room/useRoomSession"
 import PlayerNameInput from "@/components/room/PlayerNameInput"
-import TitleTiles from "@/components/TitleTiles"
+import BoardArt from "@/components/BoardArt"
+import PageSplit from "@/components/PageSplit"
 import { Button } from "@/components/ui/button"
 import { getClientId } from "@/lib/clientId"
 import { claimLobby } from "@/lib/lobbyLock"
@@ -20,33 +20,30 @@ export default function Room() {
   if (!roomId) return null
   if (name) {
     const lockKey = JSON.stringify(["mova-lobby", roomId, getClientId()])
-    return <LobbyGate key={lockKey} roomId={roomId} name={name} lockKey={lockKey} />
+    return (
+      <LobbyGate key={lockKey} roomId={roomId} name={name} lockKey={lockKey} />
+    )
   }
 
   return (
-    <main className="page-shell">
-      <div className="page-column">
-        <header>
-          <TitleTiles word="MOVA" />
-          <h1 className="page-heading">{t("labels.joinInvite", { roomId })}</h1>
-        </header>
-        <form
-          className="piece-card"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const value = draft.trim()
-            if (!value) return
-            setPlayerName(value)
-            setName(value)
-          }}
-        >
-          <PlayerNameInput name={draft} onChange={setDraft} />
-          <Button type="submit" disabled={!draft.trim()}>
-            {t("actions.joinRoom")}
-          </Button>
-        </form>
-      </div>
-    </main>
+    <PageSplit art={<BoardArt word={roomId} />}>
+      <h1 className="page-heading">{t("labels.joinInvite", { roomId })}</h1>
+      <form
+        className="piece-card"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const value = draft.trim()
+          if (!value) return
+          setPlayerName(value)
+          setName(value)
+        }}
+      >
+        <PlayerNameInput name={draft} onChange={setDraft} />
+        <Button type="submit" disabled={!draft.trim()}>
+          {t("actions.joinRoom")}
+        </Button>
+      </form>
+    </PageSplit>
   )
 }
 
@@ -67,29 +64,20 @@ function LobbyGate({
   if (allowed === null) return null
   if (allowed) return <Lobby roomId={roomId} name={name} />
   return (
-    <main className="page-shell">
-      <div className="page-column">
+    <PageSplit art={<BoardArt word={roomId} />}>
+      <div>
         <h1 className="page-heading">{t("duplicate.title")}</h1>
         <p className="page-copy">{t("duplicate.description", { roomId })}</p>
-        <Button
-          className="page-action"
-          onClick={() => setAttempt((n) => n + 1)}
-        >
-          {t("duplicate.retry")}
-        </Button>
       </div>
-    </main>
+      <Button className="page-action" onClick={() => setAttempt((n) => n + 1)}>
+        {t("duplicate.retry")}
+      </Button>
+    </PageSplit>
   )
 }
 
 // Mount the socket only after the guest has a name and owns the lobby lock.
 function Lobby({ roomId, name }: { roomId: string; name: string }) {
   const { players, send } = useRoomSession(roomId, name)
-  return (
-    <RoomLayout roomId={roomId}>
-      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
-        <RoomLobby players={players} send={send} roomId={roomId} />
-      </div>
-    </RoomLayout>
-  )
+  return <RoomLobby players={players} send={send} roomId={roomId} />
 }
