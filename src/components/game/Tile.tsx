@@ -62,6 +62,7 @@ export default function Tile({
     <button
       type="button"
       ref={setNodeRef}
+      data-tile={rackIndex}
       {...attributes}
       {...listeners}
       className={className}

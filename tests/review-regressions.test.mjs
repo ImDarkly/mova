@@ -666,7 +666,8 @@ test("lobby names wrap without clipping the status or pushing controls off scree
 test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
   const { page, emit } = await openGame(t)
   const status = page.locator(".game-status")
-  const tile = (letter) => page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+  const tile = (letter) =>
+    page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
   const selected = async (letter) =>
     assert.equal(await status.innerText(), `Your turn · ${letter} selected`)
 
@@ -675,7 +676,9 @@ test("rack selection takes priority over play hints until cleared or replaced", 
   await page.keyboard.press("Escape")
   assert.match(await status.innerText(), /Tap a tile/)
   await tile("S").click()
-  await page.getByRole("button", { name: "Row 8, column 8, centre star" }).click()
+  await page
+    .getByRole("button", { name: "Row 8, column 8, centre star" })
+    .click()
   assert.match(await status.innerText(), /Press Play word/)
   await tile("A").click()
   await selected("A")
@@ -1538,7 +1541,10 @@ test("a dragged tile lands under itself, not under the finger", async (t) => {
       ])
       await page.waitForTimeout(30)
     }
-    await page.locator(".drop-hover").waitFor()
+    // The tile in hand is drawn, right over the square that lights up.
+    const target = await middle(page.locator(".drop-hover"))
+    const held = await middle(page.locator(".floating-tile .game-tile"))
+    assert.ok(Math.hypot(held.x - target.x, held.y - target.y) < 6)
     await send("touchEnd", [])
   }
   await page.waitForTimeout(1300)
@@ -1574,4 +1580,49 @@ test("a scored word ends on the server's score and cleans up after itself", asyn
   await page.waitForTimeout(700)
   assert.equal(await points.innerText(), "14")
   assert.equal(await page.locator(".score-spark").count(), 0)
+})
+
+test("a dropped tile settles from where it was released", async (t) => {
+  const { page } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await page.waitForTimeout(1300)
+  const middle = async (locator) => {
+    const box = await locator.boundingBox()
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const [x, y] = await middle(page.locator('[data-row="5"][data-col="5"]'))
+  await page.mouse.move(
+    ...(await middle(page.getByRole("button", { name: "Tile S, 1 point" })))
+  )
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 8 })
+  await page.waitForTimeout(250)
+  // Follow whichever tile is on screen, frame by frame, across the release.
+  const path = page.evaluate(
+    () =>
+      new Promise((done) => {
+        const frames = []
+        const end = performance.now() + 700
+        const step = () => {
+          const tile = document.querySelector(
+            ".game-tile.lifted, .board-square .pending:not(.invisible)"
+          )
+          const box = tile?.getBoundingClientRect()
+          if (box) frames.push([box.y + box.height / 2, box.width])
+          if (performance.now() < end) requestAnimationFrame(step)
+          else done(frames)
+        }
+        step()
+      })
+  )
+  await page.waitForTimeout(60)
+  await page.mouse.up()
+  const frames = await path
+  const held = frames[0]
+  for (const [centre, width] of frames) {
+    assert.ok(Math.abs(centre - held[0]) < 6, `moved ${centre - held[0]}px`)
+    assert.ok(width <= held[1] + 1, `grew from ${held[1]} to ${width}`)
+  }
 })

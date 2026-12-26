@@ -864,7 +864,10 @@ button:disabled {
     0 2px 0 #5d0603,
     0 4px 0 #3b0302,
     0 0 0 2px #ffb9ad;
-  animation: refuse 460ms ease-out;
+  /* The fall stays listed, or it would play again once the word is corrected. */
+  animation:
+    drop 460ms,
+    refuse 460ms ease-out;
 }
 .draft-bonus {
   position: absolute;
@@ -889,13 +892,22 @@ button:disabled {
   background: linear-gradient(#fff6cf, #ffdf85);
   box-shadow:
     0 2px 0 #cfa036,
+    0 4px 0 #1c8a6c,
     0 0 0 2px #fff3c4,
     0 14px 16px #00120e99;
+  transition:
+    width 150ms ease-out,
+    height 150ms ease-out;
+}
+.over-board .game-tile.lifted {
+  width: calc(var(--square) * 0.94 * 1.06);
+  height: calc(var(--square) * 0.88 * 1.06);
 }
 .floating-tile {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  transition: scale 150ms ease-out;
 }
 .drop-hover {
   z-index: 2;

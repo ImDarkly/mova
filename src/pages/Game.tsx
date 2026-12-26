@@ -20,7 +20,13 @@ import {
 import { useGameSession } from "@/hooks/game/useGameSession"
 import { useScoreFlight } from "@/hooks/game/useScoreFlight"
 import { useTileAssignment } from "@/hooks/game/useTileAssignment"
-import { aimWithTile, holdTile, measuring } from "@/lib/drag"
+import {
+  aimWithTile,
+  holdTile,
+  liftFor,
+  releasePoint,
+  settleTile,
+} from "@/lib/drag"
 import { readWord } from "@/lib/word"
 import type { TileType } from "@/types/game"
 import {
@@ -35,7 +41,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import { LoaderCircle, Undo2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react"
 import { useParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -74,7 +80,12 @@ function GameTurn({
   const [selected, setSelected] = useState<number | null>(null)
   const [activeTile, setActiveTile] = useState<{
     tile: TileType
-    boardScale: number
+    squareSize: number
+    lift: number
+  } | null>(null)
+  const [dropped, setDropped] = useState<{
+    index: number
+    from: DOMRect
   } | null>(null)
   const [submission, setSubmission] = useState<{
     error: typeof lastError
@@ -144,19 +155,24 @@ function GameTurn({
     setSelected(null)
     const data = event.active.data.current as { tile?: TileType } | undefined
     const square = document.querySelector(".board-square")
-    const held = event.active.rect.current.initial
-    if (data?.tile && square && held)
+    if (data?.tile && square)
       setActiveTile({
         tile: data.tile,
-        boardScale: (square.clientWidth * 1.06) / held.width,
+        squareSize: square.clientWidth,
+        lift: liftFor(event.activatorEvent),
       })
   }
+  useLayoutEffect(() => {
+    if (dropped) settleTile(dropped.index, dropped.from)
+  }, [dropped])
   const dragEnd = (event: DragEndEvent) => {
+    const from = releasePoint()
     setActiveTile(null)
-    if (disabled) return
     const index = event.active.data.current?.rackIndex
     const over = event.over
-    if (typeof index !== "number" || !over) return
+    if (typeof index !== "number") return
+    if (from) setDropped({ index, from })
+    if (disabled || !over) return
     if (over.id === "rack") {
       if (index in assignments) takeBack([index])
       return
@@ -192,9 +208,8 @@ function GameTurn({
   return (
     <DndContext
       sensors={sensors}
-      measuring={measuring}
       modifiers={[holdTile]}
-      collisionDetection={aimWithTile}
+      collisionDetection={aimWithTile(activeTile?.lift ?? 0)}
       onDragStart={dragStart}
       onDragEnd={dragEnd}
       onDragCancel={() => setActiveTile(null)}
@@ -339,7 +354,12 @@ function GameTurn({
         </div>
       </RoomLayout>
       <DragOverlay dropAnimation={null}>
-        {activeTile && <FloatingTile {...activeTile} />}
+        {activeTile && (
+          <FloatingTile
+            tile={activeTile.tile}
+            squareSize={activeTile.squareSize}
+          />
+        )}
       </DragOverlay>
       <AlertDialog open={skipOpen} onOpenChange={setSkipOpen}>
         <AlertDialogContent>
@@ -360,19 +380,20 @@ function GameTurn({
     </DndContext>
   )
 }
-// Over the board the held tile takes the size of a square.
+// Over the board the held tile looks like a tile on the board, a touch larger.
 function FloatingTile({
   tile,
-  boardScale,
+  squareSize,
 }: {
   tile: TileType
-  boardScale: number
+  squareSize: number
 }) {
   const { over } = useDndContext()
+  const size = { "--square": `${squareSize}px` } as CSSProperties
   return (
     <div
-      className="floating-tile"
-      style={{ scale: over?.id === "rack" ? 1 : boardScale }}
+      className={`floating-tile ${over?.id === "rack" ? "" : "over-board"}`}
+      style={size}
     >
       <Tile tile={tile} lifted />
     </div>
