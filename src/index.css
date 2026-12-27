@@ -368,29 +368,28 @@ button:disabled {
   width: max(100%, 400px);
   max-width: 640px;
   translate: -50% -50%;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
 }
 .board-art .board-cell {
-  container-type: inline-size;
   aspect-ratio: 1;
   height: auto;
   border-radius: 4px;
 }
 .board-art .board-cell > span:not(.game-tile) {
-  font-size: 24cqw;
+  font-size: 2.9cqw;
 }
+/* Only the tiles are raised, never a square, or its green would cut into the tile
+   beside it. The tile that lands last is on top. */
 .board-art .game-tile {
+  z-index: calc(1 + var(--n));
   box-shadow:
     0 5px 0 #cfc3a0,
     0 11px 0 #1c8a6c,
     0 16px 10px #00251c80;
   animation: drop 500ms calc(120ms + var(--n) * 70ms) both;
-}
-/* A falling tile passes over the squares around it. */
-.board-art .board-cell:has(.game-tile) {
-  z-index: 1;
 }
 .page-column > * {
   animation: rise 500ms var(--settle) both;
@@ -847,8 +846,14 @@ button:disabled {
 .board-art .tile-points {
   font-size: 20cqw;
 }
-.game-tile.pending {
+/* A moving tile passes over the squares around it. */
+.board-square .game-tile {
   z-index: 1;
+}
+.board-square .game-tile.pending {
+  z-index: 2;
+}
+.game-tile.pending {
   translate: 0 -3px;
   background: linear-gradient(#fff6cf, #ffdf85);
   box-shadow:
@@ -911,7 +916,7 @@ button:disabled {
   height: 100%;
 }
 .drop-hover {
-  z-index: 2;
+  z-index: 3;
   outline: 2.5px solid #ffe08a;
   outline-offset: -1px;
   box-shadow: 0 0 14px 3px #ffd06bb0;

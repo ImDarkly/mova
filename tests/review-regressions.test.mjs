@@ -1678,3 +1678,70 @@ test("the page art shows the whole room code and fills its space", async (t) => 
     assert.ok(grid.top <= art.top && grid.bottom >= art.bottom, size)
   }
 })
+
+test("no board square is painted over a moving tile", async (t) => {
+  // List the points of a moving tile that have a square above them.
+  const covered = (page, name, times) =>
+    page.evaluate(
+      ({ name, times }) => {
+        const style = document.createElement("style")
+        style.textContent = ".game-tile { pointer-events: auto !important }"
+        document.head.append(style)
+        const moves = document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a.effect.target.matches?.(".game-tile") &&
+              (!name || a.animationName === name)
+          )
+        const bad = []
+        for (const time of times) {
+          moves.forEach((a) => {
+            a.pause()
+            a.currentTime = time
+          })
+          for (const tile of new Set(moves.map((a) => a.effect.target))) {
+            const box = tile.getBoundingClientRect()
+            for (let i = 0; i < 400; i++) {
+              const stack = document.elementsFromPoint(
+                box.left + (box.width * ((i % 20) + 0.5)) / 20,
+                box.top + (box.height * (Math.floor(i / 20) + 0.5)) / 20
+              )
+              const top = stack.find((el) =>
+                el.closest(".board-cell, .game-tile")
+              )
+              if (stack.includes(tile) && !top.closest(".game-tile"))
+                bad.push(`${tile.textContent} at ${time}ms`)
+            }
+          }
+        }
+        return { moving: moves.length, bad: [...new Set(bad)] }
+      },
+      { name, times }
+    )
+  const times = Array.from({ length: 24 }, (_, i) => i * 50)
+
+  const context = await browser.newContext({
+    viewport: { width: 1200, height: 800 },
+  })
+  t.after(() => context.close())
+  const home = await context.newPage()
+  await home.goto(origin)
+  await home.locator(".board-art .game-tile").first().waitFor()
+  assert.deepEqual(await covered(home, "drop", times), { moving: 7, bad: [] })
+
+  // The same goes for a word that scores on the real board.
+  const { page, emit } = await openGame(t)
+  const scores = (mine) => ({
+    type: "TURN_CHANGE",
+    currentTurn: friendId,
+    scores: { [myId]: mine, [friendId]: 0 },
+  })
+  await emit(scores(10))
+  await emit({
+    type: "BOARD_STATE",
+    board: { "7,7": tiles[0], "7,8": tiles[1] },
+  })
+  await emit(scores(14))
+  assert.deepEqual(await covered(page, "", times), { moving: 2, bad: [] })
+})
