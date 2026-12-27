@@ -1626,3 +1626,21 @@ test("a dropped tile settles from where it was released", async (t) => {
     assert.ok(width <= held[1] + 1, `grew from ${held[1]} to ${width}`)
   }
 })
+
+test("the page art drops its letters in a new order on every visit", async (t) => {
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
+  const orders = new Set()
+  for (let visit = 0; visit < 4; visit++) {
+    await page.goto(origin)
+    const order = await page
+      .locator(".board-art .game-tile")
+      .evaluateAll((tiles) =>
+        tiles.map((tile) => Number(tile.style.getPropertyValue("--n")))
+      )
+    assert.deepEqual([...order].sort(), [0, 1, 2, 3, 4, 5, 6])
+    orders.add(order.join())
+  }
+  assert.ok(orders.size > 1)
+})

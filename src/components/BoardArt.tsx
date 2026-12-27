@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useState, type CSSProperties } from "react"
 import { letterPoints, tileInk } from "@/lib/tile"
 
 const COLS = 8
@@ -33,7 +33,15 @@ export default function BoardArt({
   ;[...word].forEach((letter, i) => {
     if (letter !== " ") letters[`${MIDDLE},${start + i}`] = letter
   })
-  const order = Object.keys(letters)
+  // Tiles land in a new order on every visit, and keep it while the page is open.
+  const [turns] = useState(() =>
+    Array.from({ length: ROWS * COLS }, () => Math.random())
+  )
+  const turn = (at: string) => {
+    const [row, col] = at.split(",").map(Number)
+    return turns[row * COLS + col]
+  }
+  const order = Object.keys(letters).sort((a, b) => turn(a) - turn(b))
   return (
     <div className="board-art" aria-hidden="true">
       <div className="board-art-grid">
