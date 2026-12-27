@@ -101,6 +101,9 @@
     "cancel": "Keep playing"
   },
   "tile": {
+    "blank": "Blank tile",
+    "label_blank_other": "Blank tile, {{count}} points",
+    "return_blank_other": "Return blank tile, {{count}} points to rack",
     "label_one": "Tile {{letter}}, {{count}} point",
     "label_other": "Tile {{letter}}, {{count}} points",
     "return_one": "Return tile {{letter}}, {{count}} point to rack",

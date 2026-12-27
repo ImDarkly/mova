@@ -664,6 +664,36 @@ test("lobby names wrap without clipping the status or pushing controls off scree
   assert.ok(scrolled.y >= 0 && scrolled.y + scrolled.height <= 520)
 })
 
+test("blank tiles have names in the rack, status and return action", async (t) => {
+  const { page, emit } = await openGame(t, myId, { width: 375, height: 760 })
+  await emit({
+    type: "RACK_STATE",
+    tiles: ["S", "T", "", "O", "N", "E", "A"].map((letter) => ({
+      letter,
+      points: letter ? 1 : 0,
+    })),
+  })
+  const button = (name) => page.getByRole("button", { name, exact: true })
+  const blank = button("Blank tile, 0 points")
+  const status = page.locator(".game-status")
+  const selected = "Your turn · Blank tile selected"
+  assert.equal(await blank.locator(".tile-letter").textContent(), "")
+  await blank.click()
+  assert.equal(await status.innerText(), selected)
+  assert.ok(await status.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await page.keyboard.press("Escape")
+  assert.match(await status.innerText(), /Tap a tile/)
+  await button("Tile S, 1 point").click()
+  await button("Row 8, column 8, centre star").click()
+  await blank.press("Enter")
+  assert.equal(await status.innerText(), selected)
+  await button("Row 8, column 9, empty square").click()
+  const pending = button("Return blank tile, 0 points to rack")
+  assert.equal(await pending.locator(".tile-letter").textContent(), "")
+  await pending.press("Enter")
+  assert.ok(await blank.isVisible())
+})
+
 test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
   const { page, emit } = await openGame(t)
   const status = page.locator(".game-status")
