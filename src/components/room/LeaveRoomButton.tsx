@@ -1,4 +1,3 @@
-import { LogOut } from "lucide-react"
 import { useLeaveRoom } from "@/hooks/room/useLeaveRoom"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
@@ -34,7 +33,6 @@ export default function LeaveRoomButton({
 
   const trigger = (
     <Button variant="ghost" className="room-chip" onClick={onRequestLeave}>
-      <LogOut size={18} />
       {t("actions.leaveRoom")}
     </Button>
   )

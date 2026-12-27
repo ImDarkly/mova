@@ -10,9 +10,9 @@ export default function ReadyButton({
   const { t } = useTranslation("room")
   return (
     <Button
-      className={`page-action ${ready ? "room-chip" : ""}`}
+      className="page-action"
       onClick={toggle}
-      variant={ready ? "ghost" : "default"}
+      variant={ready ? "outline" : "default"}
     >
       {t(ready ? "player.notReady" : "actions.imReady")}
     </Button>

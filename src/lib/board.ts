@@ -88,12 +88,12 @@ export function getCellType(row: number, col: number): CellType {
 }
 
 export const CELL_VARIANTS = {
-  normal: "bg-white/[.06] text-[#ffe6d2]",
-  doubleLetter: "bg-[#8c6a54] text-[#fff6ea]",
-  tripleLetter: "bg-[#e0a93f] text-[#3a2210]",
-  doubleWord: "bg-[#9e5249] text-[#fff3e6]",
-  tripleWord: "bg-[#d9643f] text-[#321714]",
-  center: "bg-[#9e5249] text-[#ffc074]",
+  normal: "",
+  doubleLetter: "cell-dl",
+  tripleLetter: "cell-tl",
+  doubleWord: "cell-dw",
+  tripleWord: "cell-tw",
+  center: "cell-dw",
 } as const satisfies Record<CellType, string>
 export type CellVariant = (typeof CELL_VARIANTS)[CellType]
 

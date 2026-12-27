@@ -39,8 +39,14 @@ export default function PlayerNameInput({
         aria-invalid={invalid}
         aria-describedby="name-helper"
       />
-      <p role="status" id="name-helper" className="card-helper">
-        {t(invalid ? "nameInvisible" : shortened ? "nameShortened" : "nameHelper")}
+      <p
+        role="status"
+        id="name-helper"
+        className={invalid || shortened ? "card-helper" : "sr-only"}
+      >
+        {t(
+          invalid ? "nameInvisible" : shortened ? "nameShortened" : "nameHelper"
+        )}
       </p>
     </div>
   )

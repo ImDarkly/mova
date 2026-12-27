@@ -1,26 +1,21 @@
 import Tile from "./Tile"
 import type { TileType } from "@/types/game"
 import { useDroppable } from "@dnd-kit/core"
-import { useTranslation } from "react-i18next"
-import { Undo2 } from "lucide-react"
 interface RackProps {
   tiles: (TileType | null)[]
   disabled: boolean
   selected: number | null
   onSelect: (index: number) => void
-  onReturnAll: () => void
-  hasPlacements: boolean
+  cameBack: number[]
 }
 export default function Rack({
   tiles,
   disabled,
   selected,
   onSelect,
-  onReturnAll,
-  hasPlacements,
+  cameBack,
 }: RackProps) {
   const { setNodeRef, isOver } = useDroppable({ id: "rack", disabled })
-  const { t } = useTranslation("game")
   return (
     <div
       ref={setNodeRef}
@@ -35,6 +30,7 @@ export default function Rack({
                 rackIndex={i}
                 disabled={disabled}
                 selected={selected === i}
+                cameBack={cameBack.indexOf(i)}
                 onClick={() => onSelect(i)}
               />
             ) : (
@@ -43,15 +39,6 @@ export default function Rack({
           </div>
         ))}
       </div>
-      <button
-        className="rack-return"
-        type="button"
-        onClick={onReturnAll}
-        disabled={disabled || !hasPlacements}
-        aria-label={t("actions.returnAll")}
-      >
-        <Undo2 size={18} strokeWidth={2.2} />
-      </button>
     </div>
   )
 }

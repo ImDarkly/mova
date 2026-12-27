@@ -1,27 +1,33 @@
 import type { Player } from "@/types/room"
 import { useTranslation } from "react-i18next"
-import Pawn from "@/components/Pawn"
+import PlayerAnimal from "@/components/PlayerAnimal"
 export default function ScoreBoardItem({
   player,
   isMe,
   currentTurn,
   score,
   index,
+  refused,
 }: {
   player: Player
   isMe: boolean
   currentTurn?: string
   score: number
   index: number
+  refused: boolean
 }) {
   const { t } = useTranslation("game")
   const turn = player.id === currentTurn
   return (
     <div
       className={`player-score ${turn ? "current-player" : ""}`}
+      data-player={player.id}
       aria-current={turn ? "step" : undefined}
     >
-      <Pawn index={index} />
+      <PlayerAnimal
+        index={index}
+        mood={turn ? (refused ? "sad" : "turn") : undefined}
+      />
       <div className="player-name">
         <span
           className={isMe ? "self-name truncate" : "block truncate"}
@@ -35,7 +41,7 @@ export default function ScoreBoardItem({
         {isMe && <span className="self-marker">{t("labels.you")}</span>}
         {turn && <span className="playing-label">{t("labels.playing")}</span>}
       </div>
-      <span className="player-points">{score}</span>
+      <span className="score-stick player-points">{score}</span>
     </div>
   )
 }

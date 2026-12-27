@@ -48,10 +48,11 @@ describe("GameState", () => {
       { rackIndex: 1, row: 7, col: 8 },
     ])
 
-    expect(result).toEqual({ success: true, turnScore: 2 })
+    // H and I are worth 1 each here, doubled by the center square.
+    expect(result).toEqual({ success: true, turnScore: 4 })
     expect(game.board[7][7]?.letter).toBe("H")
     expect(game.board[7][8]?.letter).toBe("I")
-    expect(game.players.ann.score).toBe(2)
+    expect(game.players.ann.score).toBe(4)
     expect(game.players.ann.rack).toHaveLength(7)
     expect(game.bag).toHaveLength(bagBefore - 2)
     expect(game.currentTurn).toBe("bob")

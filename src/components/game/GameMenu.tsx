@@ -32,8 +32,13 @@ export default function GameMenu({
         <Ellipsis size={18} />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner sideOffset={8} align="end" className="z-40">
-          <Menu.Popup className="game-menu">
+        <Menu.Positioner
+          sideOffset={14}
+          collisionPadding={16}
+          align="end"
+          className="z-40"
+        >
+          <Menu.Popup className="board-frame game-menu">
             <Menu.Item disabled={disabled} onClick={onSkip}>
               <SkipForward />
               {t("actions.skip")}
@@ -42,7 +47,7 @@ export default function GameMenu({
               <Copy />
               <span>
                 {room("actions.copyRejoin")}
-                <small className="block text-xs opacity-80">
+                <small className="block text-sm text-muted-foreground">
                   {room("labels.rejoinOnly")}
                 </small>
               </span>

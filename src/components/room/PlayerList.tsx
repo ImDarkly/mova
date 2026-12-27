@@ -3,10 +3,18 @@ import PlayerItem from "./PlayerItem"
 import { getClientId } from "@/lib/clientId"
 import { MAX_PLAYERS } from "@/lib/room"
 import { useTranslation } from "react-i18next"
-export default function PlayerList({ players }: { players: Player[] }) {
+import { Button } from "@/components/ui/button"
+import { Copy } from "lucide-react"
+export default function PlayerList({
+  players,
+  onInvite,
+}: {
+  players: Player[]
+  onInvite: () => void
+}) {
   const { t } = useTranslation("room")
   return (
-    <div className="piece-card">
+    <div className="piece-card seat-list">
       {players.map((p, i) => (
         <PlayerItem
           key={p.id}
@@ -19,8 +27,18 @@ export default function PlayerList({ players }: { players: Player[] }) {
         { length: Math.max(0, MAX_PLAYERS - players.length) },
         (_, i) => (
           <div key={i} className="seat-row seat-empty">
-            <span className="pawn" aria-hidden="true" />
+            <span className="empty-seat" aria-hidden="true" />
             {t("labels.emptySeat")}
+            {i === 0 && (
+              <Button
+                variant="ghost"
+                className="text-button -mr-3 ml-auto"
+                onClick={onInvite}
+              >
+                <Copy />
+                {t("actions.copyRoomLink")}
+              </Button>
+            )}
           </div>
         )
       )}

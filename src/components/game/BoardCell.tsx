@@ -8,6 +8,7 @@ interface BoardCellProps {
   col: number
   boardTile?: TileType
   rackIndex?: number
+  wrong: boolean
   disabled: boolean
   tabStop: boolean
   onPlace: (row: number, col: number) => void
@@ -18,6 +19,7 @@ export default function BoardCell({
   col,
   boardTile,
   rackIndex,
+  wrong,
   disabled,
   tabStop,
   onPlace,
@@ -45,6 +47,7 @@ export default function BoardCell({
           }
         )}
         isOccupied={!!boardTile}
+        rackIndex={rackIndex}
         disabled={disabled}
         tabStop={tabStop}
         onClick={() => onPlace(row, col)}
@@ -56,6 +59,7 @@ export default function BoardCell({
             tile={boardTile}
             rackIndex={rackIndex}
             isPending={rackIndex !== undefined}
+            wrong={wrong}
             bonus={
               type !== "normal" && type !== "center"
                 ? {

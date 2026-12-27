@@ -5,9 +5,10 @@ import { useReadyState } from "@/hooks/room/useReadyState"
 import { useCopyRoomLink } from "@/hooks/room/useCopyRoomLink"
 import { getClientId } from "@/lib/clientId"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
+import BoardArt from "@/components/BoardArt"
+import PageSplit from "@/components/PageSplit"
+import RoomHeader from "./RoomHeader"
 import { MAX_PLAYERS } from "@/lib/room"
-import { UserPlus, Users, Copy } from "lucide-react"
 export default function RoomLobby({
   players,
   send,
@@ -29,57 +30,30 @@ export default function RoomLobby({
       ? waiting.slice(0, -1).join(", ") + ` ${common("and")} ` + waiting.at(-1)
       : waiting[0]
   return (
-    <main className="page-shell min-h-0 flex-1 !p-0">
-      <div className="page-column">
+    <PageSplit
+      header={<RoomHeader roomId={roomId} />}
+      art={<BoardArt word={roomId} />}
+    >
+      <div>
         <h1 className="page-heading">{t("labels.gather")}</h1>
         <div className="page-copy" aria-live="polite">
+          {players.length >= MAX_PLAYERS && (
+            <p>
+              {t("labels.full", {
+                occupied: players.length,
+                total: MAX_PLAYERS,
+              })}
+            </p>
+          )}
           <p>
             {ready && waiting.length
               ? t("labels.waiting", { names })
               : t("labels.startsReady")}
           </p>
-          <p>
-            {t("labels.readyCount", {
-              ready: players.filter((p) => p.ready).length,
-              total: players.length,
-            })}
-          </p>
         </div>
-        <PlayerList players={players} />
-        <div className="invite-row" aria-live="polite" aria-atomic="true">
-          {players.length >= MAX_PLAYERS ? (
-            <>
-              <Users size={20} aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">
-                  {t("labels.full", {
-                    occupied: players.length,
-                    total: MAX_PLAYERS,
-                  })}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("labels.inviteLater")}
-                </p>
-              </div>
-            </>
-          ) : (
-            <>
-              <UserPlus size={20} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{t("labels.invite")}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {window.location.origin}/room/{roomId}
-                </p>
-              </div>
-              <Button variant="ghost" onClick={() => copy(roomId)}>
-                <Copy size={18} />
-                {t("actions.copyRoomLink")}
-              </Button>
-            </>
-          )}
-        </div>
-        <ReadyButton ready={ready} toggle={toggle} />
       </div>
-    </main>
+      <PlayerList players={players} onInvite={() => copy(roomId)} />
+      <ReadyButton ready={ready} toggle={toggle} />
+    </PageSplit>
   )
 }

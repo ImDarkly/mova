@@ -1,3 +1,4 @@
+import { Logo } from "@/components/PageSplit"
 import type { ReactNode } from "react"
 import LeaveRoomButton from "./LeaveRoomButton"
 import RoomIdDisplay from "./RoomIdDisplay"
@@ -12,26 +13,18 @@ export default function RoomHeader({
 }) {
   return (
     <header className="room-header">
-      {gameActions && (
-        <span className="hidden text-xl font-black lg:block">
-          mova<span className="text-[#ffb36b]">.</span>
-        </span>
+      <Logo />
+      <RoomIdDisplay roomId={roomId} rejoin={Boolean(gameActions)} />
+      {gameActions ? (
+        <>
+          <div className="hidden lg:block">
+            <LeaveRoomButton onRequestLeave={onLeave} />
+          </div>
+          {gameActions}
+        </>
+      ) : (
+        <LeaveRoomButton />
       )}
-      <div
-        className={`flex w-full items-center justify-between gap-2 ${gameActions ? "lg:ml-auto lg:w-auto" : ""}`}
-      >
-        <RoomIdDisplay roomId={roomId} rejoin={Boolean(gameActions)} />
-        {gameActions ? (
-          <>
-            <div className="hidden lg:block">
-              <LeaveRoomButton onRequestLeave={onLeave} />
-            </div>
-            {gameActions}
-          </>
-        ) : (
-          <LeaveRoomButton />
-        )}
-      </div>
     </header>
   )
 }

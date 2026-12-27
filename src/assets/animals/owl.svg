@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs>
+<radialGradient id="owl-f" gradientUnits="userSpaceOnUse" cx="12" cy="9" r="40">
+<stop offset="0" stop-color="#74f2dc"/>
+<stop offset="0.3" stop-color="#38a2f4"/>
+<stop offset="0.66" stop-color="#5455e6"/>
+<stop offset="1" stop-color="#8f3ad6"/>
+</radialGradient>
+<radialGradient id="owl-m" gradientUnits="userSpaceOnUse" cx="14" cy="18" r="12">
+<stop offset="0" stop-color="#fdf6de"/>
+<stop offset="0.5" stop-color="#fbeecb"/>
+<stop offset="1" stop-color="#c3cfff"/>
+</radialGradient>
+<radialGradient id="owl-h">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/>
+<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="owl-w">
+<stop offset="0" stop-color="#d06bff" stop-opacity="0.7"/>
+<stop offset="1" stop-color="#d06bff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="owl-m2" gradientUnits="userSpaceOnUse" cx="30" cy="19" r="12">
+<stop offset="0" stop-color="#fdf6de"/>
+<stop offset="0.5" stop-color="#fbeecb"/>
+<stop offset="1" stop-color="#c3cfff"/>
+</radialGradient>
+<radialGradient id="owl-k" gradientUnits="userSpaceOnUse" cx="22.5" cy="26" r="9">
+<stop offset="0" stop-color="#f8c55b"/>
+<stop offset="0.5" stop-color="#f0aa2c"/>
+<stop offset="1" stop-color="#cc861c"/>
+</radialGradient>
+</defs>
+<g transform="translate(0 1.6)">
+<path d="M7 4.5Q14 10 24 10Q34 10 41 4.5Q43 13 42 25Q41 43.5 24 43.5Q7 43.5 6 25Q5 13 7 4.5Z" fill="#2a2280"/>
+</g>
+<path d="M7 4.5Q14 10 24 10Q34 10 41 4.5Q43 13 42 25Q41 43.5 24 43.5Q7 43.5 6 25Q5 13 7 4.5Z" fill="url(#owl-f)"/>
+<ellipse cx="32.5" cy="33" rx="7" ry="8" fill="url(#owl-w)"/>
+<path d="M24 43.5Q12.5 43.5 8.7 33.5Q16 37 24 37Q32 37 39.3 33.5Q35.5 43.5 24 43.5Z" fill="#2a2280" fill-opacity="0.27"/>
+<ellipse cx="17" cy="39.3" rx="2.6" ry="1.5" fill="#74f2dc" fill-opacity="0.24"/>
+<ellipse cx="24" cy="39.3" rx="2.6" ry="1.5" fill="#74f2dc" fill-opacity="0.24"/>
+<ellipse cx="31" cy="39.3" rx="2.6" ry="1.5" fill="#74f2dc" fill-opacity="0.24"/>
+<path d="M8.3 6.8Q15 11.6 24 11.6Q30 11.6 35 9.8Q29.5 13.5 22.5 13.3Q13.5 13 9.2 14.5Q8 11 8.3 6.8Z" fill="#ffffff" fill-opacity="0.23"/>
+<circle cx="16" cy="23.6" r="8.6" fill="#2a2280" fill-opacity="0.27"/>
+<circle cx="32" cy="23.6" r="8.6" fill="#2a2280" fill-opacity="0.27"/>
+<circle cx="16" cy="22.3" r="8.2" fill="url(#owl-m)"/>
+<circle cx="32" cy="22.3" r="8.2" fill="url(#owl-m2)"/>
+<g class="eyes">
+<circle cx="17" cy="22.5" r="4.2" fill="#1a1208"/>
+<circle cx="15.66" cy="20.99" r="1.51" fill="#ffffff"/>
+<circle cx="31" cy="22.5" r="4.2" fill="#1a1208"/>
+<circle cx="29.66" cy="20.99" r="1.51" fill="#ffffff"/>
+</g>
+<g class="joy">
+<path d="M13.43 24.1065Q17 18.573 20.57 24.1065" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round"/>
+<path d="M27.43 24.1065Q31 18.573 34.57 24.1065" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round"/>
+</g>
+<g class="sad">
+<path d="M14.144 20.001L19.499 22.5L14.144 24.999M33.856 20.001L28.501 22.5L33.856 24.999" fill="none" stroke="#1a1208" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M24 26L28 29.2Q26.8 34.5 24 36.2Q21.2 34.5 20 29.2Z" fill="#2a2280" fill-opacity="0.3"/>
+<path d="M24 24.3L27.8 28Q26.6 33 24 34.8Q21.4 33 20.2 28Z" fill="url(#owl-k)"/></svg>

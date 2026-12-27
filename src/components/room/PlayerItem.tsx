@@ -1,7 +1,6 @@
 import type { Player } from "@/types/room"
 import { useTranslation } from "react-i18next"
-import Pawn from "@/components/Pawn"
-import { Check } from "lucide-react"
+import PlayerAnimal from "@/components/PlayerAnimal"
 export default function PlayerItem({
   player,
   isMe,
@@ -14,13 +13,12 @@ export default function PlayerItem({
   const { t } = useTranslation("room")
   return (
     <div className="seat-row" style={{ opacity: player.connected ? 1 : 0.5 }}>
-      <Pawn index={index} />
-      <span className="min-w-0 leading-tight wrap-anywhere">{player.name}</span>
+      <PlayerAnimal index={index} />
+      <span className="min-w-0 wrap-anywhere">{player.name}</span>
       {isMe && <span className="you-pill">{t("labels.you")}</span>}
       <span
-        className={`status-chip ${player.ready && player.connected ? "ready" : ""}`}
+        className={`status-chip ${player.ready && player.connected ? "score-stick" : ""}`}
       >
-        {player.ready && player.connected && <Check size={14} />}{" "}
         {t(
           !player.connected
             ? "player.away"

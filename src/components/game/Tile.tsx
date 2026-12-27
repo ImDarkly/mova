@@ -1,6 +1,8 @@
+import { tileInk } from "@/lib/tile"
 import { cn } from "@/lib/utils"
 import type { TileType } from "@/types/game"
 import { useDraggable } from "@dnd-kit/core"
+import type { CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 interface TileProps {
   tile: TileType
@@ -9,6 +11,8 @@ interface TileProps {
   hidePoints?: boolean
   isPending?: boolean
   bonus?: { label: string; name: string }
+  wrong?: boolean
+  cameBack?: number
   selected?: boolean
   lifted?: boolean
   onClick?: () => void
@@ -20,6 +24,8 @@ export default function Tile({
   hidePoints,
   isPending,
   bonus,
+  wrong,
+  cameBack = -1,
   selected,
   lifted,
   onClick,
@@ -43,7 +49,10 @@ export default function Tile({
   )
   const className = cn(
     "game-tile",
+    tileInk(tile.points),
     isPending && "pending",
+    wrong && "wrong",
+    cameBack >= 0 && "came-back",
     selected && "selected",
     lifted && "lifted",
     isDragging && "invisible"
@@ -53,9 +62,11 @@ export default function Tile({
     <button
       type="button"
       ref={setNodeRef}
+      data-tile={rackIndex}
       {...attributes}
       {...listeners}
       className={className}
+      style={{ "--n": cameBack } as CSSProperties}
       disabled={disabled}
       aria-disabled={disabled}
       aria-description={isPending ? bonus?.name : undefined}

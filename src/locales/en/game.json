@@ -28,10 +28,6 @@
       "DUPLICATE_COORDINATE": {
         "title": "Duplicate placement",
         "description": "You placed more than one tile in the same cell."
-      },
-      "INVALID_WORD": {
-        "title": "Invalid word",
-        "description": "The following words are not in our dictionary: {{words}}"
       }
     },
     "connection": {
@@ -57,7 +53,8 @@
       "tie": "It's a tie",
       "win": "You win",
       "goHome": "Back to home",
-      "winner": "Winner",
+      "wins": "{{name}} wins",
+      "tieArt": "TIE",
       "points_one": "{{count}} point",
       "points_other": "{{count}} points",
       "finished_one": "You finished {{place}} with {{count}} point.",
@@ -87,10 +84,10 @@
     "selected": "Your turn · {{letter}} selected",
     "tap": "Tap a tile, then a square.",
     "tapOrDrag": "Tap a tile, then a square, or drag it.",
-    "ready": "Press Play word when ready.",
+    "refused": "Not in the dictionary: {{words}}",
+    "ready": "Press Play word.",
     "playing": "{{name}} is playing…",
-    "checking": "Checking your word…",
-    "waiting": "Waiting for your turn"
+    "checking": "Checking your word…"
   },
   "skip": {
     "title": "Skip your turn?",

@@ -44,11 +44,10 @@ after(async () => {
 async function openGame(
   t,
   currentTurn = myId,
-  viewport = { width: 375, height: 812 }
+  viewport = { width: 375, height: 812 },
+  context
 ) {
-  const context = await browser.newContext({
-    viewport,
-  })
+  context ??= await browser.newContext({ viewport })
   t.after(() => context.close())
   await context.addInitScript((id) => {
     localStorage.setItem("clientId", id)
@@ -581,7 +580,7 @@ test("draft bonuses follow the board and disappear on return or confirmation", a
   await put("B", 1, 5)
   await put("C", 1, 1)
   await put("D", 0, 14)
-  assert.deepEqual(await badges.allTextContents(), ["TW", "DW", "TL", "DL"])
+  assert.deepEqual(await badges.allTextContents(), ["3W", "2W", "3L", "2L"])
   const pendingA = page.getByRole("button", {
     name: "Return tile A, 1 point to rack",
   })
@@ -594,7 +593,7 @@ test("draft bonuses follow the board and disappear on return or confirmation", a
   await page.getByRole("button", { name: "Return tiles to rack" }).click()
   assert.equal(await badges.count(), 0)
   await put("E", 7, 11)
-  assert.equal(await badges.innerText(), "DL")
+  assert.equal(await badges.innerText(), "2L")
   await emit({ type: "BOARD_STATE", board: { "7,11": tiles[6] } })
   await emit({ type: "RACK_STATE", tiles: tiles.slice(0, 6) })
   await page.locator(".board-square .pending").waitFor({ state: "detached" })
@@ -697,7 +696,8 @@ test("blank tiles have names in the rack, status and return action", async (t) =
 test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
   const { page, emit } = await openGame(t)
   const status = page.locator(".game-status")
-  const tile = (letter) => page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
+  const tile = (letter) =>
+    page.getByRole("button", { name: `Tile ${letter}, 1 point`, exact: true })
   const selected = async (letter) =>
     assert.equal(await status.innerText(), `Your turn · ${letter} selected`)
 
@@ -706,7 +706,9 @@ test("rack selection takes priority over play hints until cleared or replaced", 
   await page.keyboard.press("Escape")
   assert.match(await status.innerText(), /Tap a tile/)
   await tile("S").click()
-  await page.getByRole("button", { name: "Row 8, column 8, centre star" }).click()
+  await page
+    .getByRole("button", { name: "Row 8, column 8, centre star" })
+    .click()
   assert.match(await status.innerText(), /Press Play word/)
   await tile("A").click()
   await selected("A")
@@ -1517,6 +1519,261 @@ test("short landscape keeps every square and Play reachable with a draft", async
   await page.setViewportSize({ width: 375, height: 760 })
   assert.deepEqual(await slots.allTextContents(), rack)
   assert.equal(await page.locator(".pending").count(), 0)
+})
+
+test("the word being played shows its score and marks a refused word", async (t) => {
+  const { page, emit, place } = await openGame(t)
+  await place()
+  const line = page.locator(".word-line")
+  // S and O are worth one point each; the centre star doubles the word.
+  assert.match(await line.innerText(), /SO\s+4/)
+  await page.getByRole("button", { name: "Play word", exact: true }).click()
+  await emit({
+    type: "SUBMIT_ERROR",
+    valid: false,
+    error: "INVALID_WORD",
+    invalidWords: ["SO"],
+  })
+  assert.equal(await page.locator(".wrong.pending").count(), 2)
+  assert.match(await line.innerText(), /Not in the dictionary: SO/)
+  await page
+    .getByRole("button", { name: "Return tile O, 1 point to rack" })
+    .click()
+  assert.equal(await page.locator(".wrong").count(), 0)
+})
+
+test("a dragged tile lands under itself, not under the finger", async (t) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  })
+  const { page } = await openGame(t, myId, undefined, context)
+  const touch = await context.newCDPSession(page)
+  const send = (type, touchPoints) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints })
+  const middle = async (locator) => {
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  // The finger aims 50px below the square, which is outside the board here.
+  const drag = async (from, row, col) => {
+    const start = await middle(from)
+    const end = await middle(
+      page.locator(`[data-row="${row}"][data-col="${col}"]`)
+    )
+    await send("touchStart", [start])
+    for (let i = 1; i <= 5; i++) {
+      await send("touchMove", [
+        {
+          x: start.x + ((end.x - start.x) * i) / 5,
+          y: start.y + ((end.y + 50 - start.y) * i) / 5,
+        },
+      ])
+      await page.waitForTimeout(30)
+    }
+    // The tile in hand is drawn, right over the square that lights up.
+    const target = await middle(page.locator(".drop-hover"))
+    const held = await middle(page.locator(".floating-tile .game-tile"))
+    assert.ok(Math.hypot(held.x - target.x, held.y - target.y) < 6)
+    await send("touchEnd", [])
+  }
+  await page.waitForTimeout(1300)
+  await drag(page.getByRole("button", { name: "Tile S, 1 point" }), 14, 14)
+  const placed = page.locator(".board-square").nth(224).locator(".pending")
+  await placed.waitFor()
+  await page.waitForTimeout(500)
+  await drag(placed, 14, 3)
+  await page.locator(".board-square").nth(213).locator(".pending").waitFor()
+  assert.equal(await page.locator(".pending").count(), 1)
+})
+
+test("a scored word ends on the server's score and cleans up after itself", async (t) => {
+  const { page, emit } = await openGame(t)
+  const points = page.locator(".player-points").first()
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: myId,
+    scores: { [myId]: 10, [friendId]: 0 },
+  })
+  await emit({
+    type: "BOARD_STATE",
+    board: { "7,7": tiles[0], "7,8": tiles[1] },
+  })
+  await emit({
+    type: "TURN_CHANGE",
+    currentTurn: friendId,
+    scores: { [myId]: 14, [friendId]: 0 },
+  })
+  assert.equal(await page.locator(".score-chip").innerText(), "+4")
+  assert.equal(await points.innerText(), "10")
+  await page.locator(".score-chip").waitFor({ state: "detached" })
+  await page.waitForTimeout(700)
+  assert.equal(await points.innerText(), "14")
+  assert.equal(await page.locator(".score-spark").count(), 0)
+})
+
+test("a dropped tile settles from where it was released", async (t) => {
+  const { page } = await openGame(t, myId, {
+    width: 1280,
+    height: 800,
+  })
+  await page.waitForTimeout(1300)
+  const middle = async (locator) => {
+    const box = await locator.boundingBox()
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const [x, y] = await middle(page.locator('[data-row="5"][data-col="5"]'))
+  await page.mouse.move(
+    ...(await middle(page.getByRole("button", { name: "Tile S, 1 point" })))
+  )
+  await page.mouse.down()
+  await page.mouse.move(x, y, { steps: 8 })
+  await page.waitForTimeout(250)
+  // Follow whichever tile is on screen, frame by frame, across the release.
+  const path = page.evaluate(
+    () =>
+      new Promise((done) => {
+        const frames = []
+        const end = performance.now() + 700
+        const step = () => {
+          const tile = document.querySelector(
+            ".game-tile.lifted, .board-square .pending:not(.invisible)"
+          )
+          const box = tile?.getBoundingClientRect()
+          if (box) frames.push([box.y + box.height / 2, box.width])
+          if (performance.now() < end) requestAnimationFrame(step)
+          else done(frames)
+        }
+        step()
+      })
+  )
+  await page.waitForTimeout(60)
+  await page.mouse.up()
+  const frames = await path
+  const held = frames[0]
+  for (const [centre, width] of frames) {
+    assert.ok(Math.abs(centre - held[0]) < 6, `moved ${centre - held[0]}px`)
+    assert.ok(width <= held[1] + 1, `grew from ${held[1]} to ${width}`)
+  }
+})
+
+test("the page art drops its letters in a new order on every visit", async (t) => {
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
+  const orders = new Set()
+  for (let visit = 0; visit < 4; visit++) {
+    await page.goto(origin)
+    const order = await page
+      .locator(".board-art .game-tile")
+      .evaluateAll((tiles) =>
+        tiles.map((tile) => Number(tile.style.getPropertyValue("--n")))
+      )
+    assert.deepEqual([...order].sort(), [0, 1, 2, 3, 4, 5, 6])
+    orders.add(order.join())
+  }
+  assert.ok(orders.size > 1)
+})
+
+test("the page art shows the whole room code and fills its space", async (t) => {
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
+  for (const [width, height] of [
+    [1040, 992],
+    [1024, 1366],
+    [1440, 900],
+    [740, 360],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${origin}/room/ABC123`)
+    const { art, grid, tiles } = await page.evaluate(() => {
+      const box = (el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return { left, right, top, bottom }
+      }
+      document.getAnimations().forEach((animation) => animation.finish())
+      return {
+        art: box(document.querySelector(".board-art")),
+        grid: box(document.querySelector(".board-art-grid")),
+        tiles: [...document.querySelectorAll(".board-art .game-tile")].map(box),
+      }
+    })
+    const size = `${width}x${height}`
+    assert.equal(tiles.length, 6, size)
+    for (const tile of tiles)
+      assert.ok(tile.left >= art.left && tile.right <= art.right, size)
+    assert.ok(grid.top <= art.top && grid.bottom >= art.bottom, size)
+  }
+})
+
+test("no board square is painted over a moving tile", async (t) => {
+  // List the points of a moving tile that have a square above them.
+  const covered = (page, name, times) =>
+    page.evaluate(
+      ({ name, times }) => {
+        const style = document.createElement("style")
+        style.textContent = ".game-tile { pointer-events: auto !important }"
+        document.head.append(style)
+        const moves = document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a.effect.target.matches?.(".game-tile") &&
+              (!name || a.animationName === name)
+          )
+        const bad = []
+        for (const time of times) {
+          moves.forEach((a) => {
+            a.pause()
+            a.currentTime = time
+          })
+          for (const tile of new Set(moves.map((a) => a.effect.target))) {
+            const box = tile.getBoundingClientRect()
+            for (let i = 0; i < 400; i++) {
+              const stack = document.elementsFromPoint(
+                box.left + (box.width * ((i % 20) + 0.5)) / 20,
+                box.top + (box.height * (Math.floor(i / 20) + 0.5)) / 20
+              )
+              const top = stack.find((el) =>
+                el.closest(".board-cell, .game-tile")
+              )
+              if (stack.includes(tile) && !top.closest(".game-tile"))
+                bad.push(`${tile.textContent} at ${time}ms`)
+            }
+          }
+        }
+        return { moving: moves.length, bad: [...new Set(bad)] }
+      },
+      { name, times }
+    )
+  const times = Array.from({ length: 24 }, (_, i) => i * 50)
+
+  const context = await browser.newContext({
+    viewport: { width: 1200, height: 800 },
+  })
+  t.after(() => context.close())
+  const home = await context.newPage()
+  await home.goto(origin)
+  await home.locator(".board-art .game-tile").first().waitFor()
+  assert.deepEqual(await covered(home, "drop", times), { moving: 7, bad: [] })
+
+  // The same goes for a word that scores on the real board.
+  const { page, emit } = await openGame(t)
+  const scores = (mine) => ({
+    type: "TURN_CHANGE",
+    currentTurn: friendId,
+    scores: { [myId]: mine, [friendId]: 0 },
+  })
+  await emit(scores(10))
+  await emit({
+    type: "BOARD_STATE",
+    board: { "7,7": tiles[0], "7,8": tiles[1] },
+  })
+  await emit(scores(14))
+  assert.deepEqual(await covered(page, "", times), { moving: 2, bad: [] })
 })
 
 for (const guest of ["Zoë", "👩‍💻"]) {

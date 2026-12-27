@@ -1,10 +1,8 @@
-import TableBackground from "@/components/TableBackground"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import "@/lib/i18n"
 
 import "@/index.css"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { RouterProvider } from "react-router"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import { router } from "@/routes/index.tsx"
@@ -17,13 +15,8 @@ const onI18nReady = () => {
   }
   createRoot(rootEl).render(
     <StrictMode>
-      <ThemeProvider>
-        <TableBackground />
-        <div className="flex h-svh min-h-0 w-full items-center justify-center">
-          <RouterProvider router={router} />
-        </div>
-        <Toaster position="top-center" />
-      </ThemeProvider>
+      <RouterProvider router={router} />
+      <Toaster position="top-center" />
     </StrictMode>
   )
 }
