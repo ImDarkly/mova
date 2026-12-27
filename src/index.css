@@ -431,7 +431,8 @@ button:disabled {
     border-width: 0 0 0 3px;
   }
   .board-art-grid {
-    width: max(112%, 89svh);
+    /* Six of the eight columns always fit: that is a whole room code. */
+    width: min(130%, max(112%, 89svh));
     max-width: none;
   }
 }

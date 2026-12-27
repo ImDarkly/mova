@@ -69,7 +69,7 @@ export default function Home() {
   return (
     <PageSplit
       art={
-        <BoardArt word="MOVA" down={{ "3,3": "W", "5,3": "R", "6,3": "D" }} />
+        <BoardArt word="MOVA" down={{ "7,3": "W", "9,3": "R", "10,3": "D" }} />
       }
     >
       <div>

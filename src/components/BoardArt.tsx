@@ -2,8 +2,9 @@ import { useState, type CSSProperties } from "react"
 import { letterPoints, tileInk } from "@/lib/tile"
 
 const COLS = 8
-const ROWS = 9
-const MIDDLE = 4
+// Enough rows to cover a tall window; the pattern below repeats every eight.
+const ROWS = 17
+const MIDDLE = 8
 const BONUS: Record<string, [className: string, label: string]> = {
   "1,1": ["cell-dl", "2L"],
   "1,6": ["cell-dl", "2L"],
@@ -46,10 +47,13 @@ export default function BoardArt({
     <div className="board-art" aria-hidden="true">
       <div className="board-art-grid">
         {Array.from({ length: ROWS * COLS }, (_, i) => {
-          const at = `${Math.floor(i / COLS)},${i % COLS}`
+          const row = Math.floor(i / COLS)
+          const at = `${row},${i % COLS}`
           const letter = letters[at]
           if (!letter) {
-            const [className, label] = BONUS[at] ?? ["", ""]
+            const [className, label] = BONUS[
+              `${(row + 4) % 8},${i % COLS}`
+            ] ?? ["", ""]
             return (
               <span key={i} className={`board-cell ${className}`}>
                 <span>{label}</span>

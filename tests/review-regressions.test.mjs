@@ -1644,3 +1644,37 @@ test("the page art drops its letters in a new order on every visit", async (t) =
   }
   assert.ok(orders.size > 1)
 })
+
+test("the page art shows the whole room code and fills its space", async (t) => {
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
+  for (const [width, height] of [
+    [1040, 992],
+    [1024, 1366],
+    [1440, 900],
+    [740, 360],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${origin}/room/ABC123`)
+    const { art, grid, tiles } = await page.evaluate(() => {
+      const box = (el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return { left, right, top, bottom }
+      }
+      document.getAnimations().forEach((animation) => animation.finish())
+      return {
+        art: box(document.querySelector(".board-art")),
+        grid: box(document.querySelector(".board-art-grid")),
+        tiles: [...document.querySelectorAll(".board-art .game-tile")].map(box),
+      }
+    })
+    const size = `${width}x${height}`
+    assert.equal(tiles.length, 6, size)
+    for (const tile of tiles)
+      assert.ok(tile.left >= art.left && tile.right <= art.right, size)
+    assert.ok(grid.top <= art.top && grid.bottom >= art.bottom, size)
+  }
+})
