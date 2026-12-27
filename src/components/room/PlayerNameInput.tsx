@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next"
 export default function PlayerNameInput({
   name,
   onChange,
+  invalid = false,
 }: {
   name: string
+  invalid?: boolean
   onChange: (name: string) => void
 }) {
   const { t } = useTranslation("common")
@@ -34,10 +36,11 @@ export default function PlayerNameInput({
           onChange(event.target.value)
         }}
         maxLength={20}
+        aria-invalid={invalid}
         aria-describedby="name-helper"
       />
       <p role="status" id="name-helper" className="card-helper">
-        {t(shortened ? "nameShortened" : "nameHelper")}
+        {t(invalid ? "nameInvisible" : shortened ? "nameShortened" : "nameHelper")}
       </p>
     </div>
   )
