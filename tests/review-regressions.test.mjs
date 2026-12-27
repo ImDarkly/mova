@@ -663,6 +663,36 @@ test("lobby names wrap without clipping the status or pushing controls off scree
   assert.ok(scrolled.y >= 0 && scrolled.y + scrolled.height <= 520)
 })
 
+test("blank tiles have names in the rack, status and return action", async (t) => {
+  const { page, emit } = await openGame(t, myId, { width: 375, height: 760 })
+  await emit({
+    type: "RACK_STATE",
+    tiles: ["S", "T", "", "O", "N", "E", "A"].map((letter) => ({
+      letter,
+      points: letter ? 1 : 0,
+    })),
+  })
+  const button = (name) => page.getByRole("button", { name, exact: true })
+  const blank = button("Blank tile, 0 points")
+  const status = page.locator(".game-status")
+  const selected = "Your turn · Blank tile selected"
+  assert.equal(await blank.locator(".tile-letter").textContent(), "")
+  await blank.click()
+  assert.equal(await status.innerText(), selected)
+  assert.ok(await status.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await page.keyboard.press("Escape")
+  assert.match(await status.innerText(), /Tap a tile/)
+  await button("Tile S, 1 point").click()
+  await button("Row 8, column 8, centre star").click()
+  await blank.press("Enter")
+  assert.equal(await status.innerText(), selected)
+  await button("Row 8, column 9, empty square").click()
+  const pending = button("Return blank tile, 0 points to rack")
+  assert.equal(await pending.locator(".tile-letter").textContent(), "")
+  await pending.press("Enter")
+  assert.ok(await blank.isVisible())
+})
+
 test("rack selection takes priority over play hints until cleared or replaced", async (t) => {
   const { page, emit } = await openGame(t)
   const status = page.locator(".game-status")
@@ -1745,3 +1775,62 @@ test("no board square is painted over a moving tile", async (t) => {
   await emit(scores(14))
   assert.deepEqual(await covered(page, "", times), { moving: 2, bad: [] })
 })
+
+for (const guest of ["Zoë", "👩‍💻"]) {
+  test(
+    "invisible invite names wait for a visible guest " + guest,
+    async (t) => {
+      const { page, connections } = await inviteBrowser(t)
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"])
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.goto(origin + "/room/ABC346")
+      const input = page.getByLabel("Your name")
+      const join = page.getByRole("button", { name: "Join room" })
+      const helper = page.locator("#name-helper")
+      for (const value of ["\u200b", "\u200d", " \u2060\ufe0f "]) {
+        await input.selectText()
+        await page.evaluate(
+          (text) => navigator.clipboard.writeText(text),
+          value
+        )
+        await input.press(
+          process.platform === "darwin" ? "Meta+v" : "Control+v"
+        )
+        assert.ok(await join.isDisabled())
+        assert.equal(
+          await input.getAttribute("aria-describedby"),
+          "name-helper"
+        )
+        assert.match(await helper.innerText(), /visible character/)
+        await input.press("Enter")
+        assert.equal(
+          await page.evaluate(() => localStorage.getItem("playerName")),
+          null
+        )
+      }
+      await page.evaluate(() => localStorage.setItem("playerName", "\u200b"))
+      await page.reload()
+      await input.waitFor()
+      assert.equal(connections.length, 0)
+      await input.fill(" " + guest + " ")
+      assert.doesNotMatch(await helper.innerText(), /visible character/)
+      if (guest === "Zoë") await input.press("Enter")
+      else await join.click()
+      await page.getByText(guest, { exact: true }).waitFor()
+      assert.equal(connections.length, 1)
+      assert.equal(
+        new URL(connections[0].url()).searchParams.get("name"),
+        guest
+      )
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("playerName")),
+        guest
+      )
+      await page.reload()
+      await page.getByText(guest, { exact: true }).waitFor()
+      assert.equal(connections.length, 2)
+    }
+  )
+}

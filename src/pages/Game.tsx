@@ -269,7 +269,9 @@ function GameTurn({
                     t("status.checking")
                   ) : isMyTurn && selectedTile ? (
                     <strong key={selected}>
-                      {t("status.selected", { letter: selectedTile.letter })}
+                      {t("status.selected", {
+                        letter: selectedTile.letter || t("tile.blank"),
+                      })}
                     </strong>
                   ) : refused ? (
                     t("status.refused", { words: refusedWords.join(", ") })

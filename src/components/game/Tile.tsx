@@ -73,6 +73,7 @@ export default function Tile({
       aria-pressed={!isPending ? !!selected : undefined}
       aria-label={t(isPending ? "tile.return" : "tile.label", {
         letter: tile.letter,
+        context: tile.letter ? undefined : "blank",
         count: tile.points,
       })}
       onClick={onClick}
